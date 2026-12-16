@@ -1,0 +1,7 @@
+A state-flow diagram for creator attribute tags. Two input lanes on the left lead to outcomes on the right.
+Lane A (green): box "Self-stated phrase found" -> arrow -> box "Public tag + evidence quote".
+Lane B (amber): box "No self-stated phrase" -> arrow -> box "Candidate list (local only)" -> a decision diamond "Operator check" with two outgoing arrows labeled "confirm" and "skip" leading to boxes "Episode eligibility mark" and "No tag".
+A crossed-out grey box at the bottom labeled "AI guess (not used)".
+A vertical dashed boundary line separates two zones with headers "Private (outside repo)" on the left covering Candidate list and Operator check, and "Public site + video" on the right covering "Public tag + evidence quote" and "Episode eligibility mark". The "No tag" box sits on the left private side.
+A small lock icon next to "Candidate list (local only)". A small footnote "Publish check: unconfirmed marks never ship".
+Style: professional engineering-documentation diagram, flat vector look, light background #f7f9fc, dark navy text #0b1b33, thin 2px lines, accent colors sky blue #2f80ed, violet #6a3df0, amber #f2a03d, green #27ae60. Sans-serif labels, crisp and legible, generous spacing, 16:9 landscape, 1920x1080. No mascots, no cartoon characters, no people, no faces, no logos, no brand marks, no decorative 3D. All text must be exactly the English labels listed, spelled exactly, no extra text, no Korean.

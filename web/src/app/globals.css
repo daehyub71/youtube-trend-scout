@@ -1,0 +1,74 @@
+@import "tailwindcss";
+
+/* 색 · 글꼴 — DESIGN §4 (배경 B 「새벽 능선」에서 뽑은 13색 + 분야 띠 7쌍) */
+@theme {
+  --color-ink: #1e2a33;
+  --color-muted: #56656f;
+  --color-bg: #fbf7f5;
+  --color-surface: #ffffff;
+  --color-line: #eadddf;
+  --color-accent: #b92d72;
+  --color-accent-strong: #94225a;
+  --color-teal: #2e6b77;
+  --color-pine: #2f5d50;
+  --color-pink: #f2b3c2;
+  --color-pink-soft: #fce9ee;
+  --color-lavender-soft: #f2ebf7;
+  --color-teal-soft: #e3eff1;
+
+  --color-field-outdoor-from: #dcebec;
+  --color-field-outdoor-to: #9fc3cc;
+  --color-field-fitness-from: #ddeae3;
+  --color-field-fitness-to: #8db5a2;
+  --color-field-food-from: #fce9ee;
+  --color-field-food-to: #f2b3c2;
+  --color-field-travel-from: #eee6f6;
+  --color-field-travel-to: #c9b6e2;
+  --color-field-tech-from: #e1e7f0;
+  --color-field-tech-to: #a9b8d3;
+  --color-field-life-from: #f8eee6;
+  --color-field-life-to: #e8c6ae;
+  --color-field-money-from: #e9eedf;
+  --color-field-money-to: #b8c79a;
+
+  --font-sans: var(--font-noto-sans-kr), system-ui, sans-serif;
+  --font-serif: var(--font-noto-serif-kr), "Noto Serif KR", serif;
+}
+
+html {
+  font-size: 15px;
+}
+
+body {
+  background: var(--color-bg);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  /* 한국어는 낱말 중간에서 줄을 바꾸지 않는다(「유/튜버」 방지) */
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+
+.tnum {
+  font-variant-numeric: tabular-nums;
+}
+
+/* 머리 그림 위 글자 대비 — 왼쪽을 안개 흰색으로 덧칠(DESIGN §5) */
+.hero-fog {
+  background: linear-gradient(
+    90deg,
+    rgba(251, 247, 245, 0.94) 0%,
+    rgba(251, 247, 245, 0.82) 36%,
+    rgba(251, 247, 245, 0) 64%
+  );
+}
+
+@media (max-width: 480px) {
+  .hero-fog {
+    background: linear-gradient(
+      180deg,
+      rgba(251, 247, 245, 0.94) 0%,
+      rgba(251, 247, 245, 0.82) 50%,
+      rgba(251, 247, 245, 0.35) 100%
+    );
+  }
+}

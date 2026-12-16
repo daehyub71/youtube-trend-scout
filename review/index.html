@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>출연 확인 · 로컬</title>
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 16px 20px; background: #f7f8fa; color: #1d2330;
+    font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
+    font-size: 14px; line-height: 1.5;
+  }
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 12px; }
+  h1 { font-size: 18px; margin: 0 16px 0 0; }
+  select, button { font: inherit; }
+  select { padding: 4px 8px; border: 1px solid #c4cad4; border-radius: 6px; background: #fff; }
+  .counts span { margin-right: 12px; font-weight: 600; }
+  .filters button {
+    padding: 4px 10px; border: 1px solid #c4cad4; border-radius: 6px; background: #fff; cursor: pointer;
+  }
+  .filters button.on { background: #1d2330; color: #fff; border-color: #1d2330; }
+  .hint { color: #5b6473; font-size: 12px; margin-bottom: 10px; }
+  table { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid #dfe3ea; }
+  th, td { padding: 8px; border-bottom: 1px solid #eceff3; vertical-align: top; text-align: left; }
+  th { background: #f0f2f6; font-weight: 600; font-size: 13px; }
+  td.num { text-align: right; white-space: nowrap; }
+  tr.sel { outline: 2px solid #3b6fd8; outline-offset: -2px; }
+  tr.dropped td { color: #8a909b; }
+  tr.rejected-row td { opacity: 0.55; }
+  a { color: #1d4ed8; }
+  .badge { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 12px; font-weight: 600; }
+  .st-target { background: #d1f5dc; color: #14622b; }
+  .st-skip { background: #e3e6eb; color: #4a5260; }
+  .st-unconfirmed { background: #fff1b8; color: #7a5a00; }
+  .reason { display: block; font-size: 12px; color: #5b6473; margin-top: 2px; }
+  .chip {
+    display: inline-block; margin: 0 4px 4px 0; padding: 1px 4px 1px 8px; border-radius: 10px;
+    background: #e8efff; color: #1d4ed8; font-size: 12px;
+  }
+  .chip.rejected { background: #eceff3; color: #8a909b; text-decoration: line-through; }
+  .chip button {
+    border: none; background: transparent; cursor: pointer; color: inherit; padding: 0 3px;
+  }
+  .evidence { display: block; font-size: 11px; color: #5b6473; margin-bottom: 4px; }
+  ul.titles { margin: 0; padding-left: 16px; font-size: 12px; color: #3d4452; }
+  .actions button {
+    display: block; width: 84px; margin-bottom: 4px; padding: 4px 0;
+    border: 1px solid #c4cad4; border-radius: 6px; background: #fff; cursor: pointer;
+  }
+  .actions button:hover { background: #f0f2f6; }
+  .err { color: #b42318; font-size: 12px; margin-top: 4px; font-weight: 600; }
+  .empty { padding: 24px; text-align: center; color: #5b6473; background: #fff; border: 1px solid #dfe3ea; }
+</style>
+</head>
+<body>
+<header>
+  <h1>출연 확인</h1>
+  <select id="episode" aria-label="편 선택"></select>
+  <div class="counts" id="counts"></div>
+  <div class="filters" id="filters">
+    <button type="button" data-filter="all" class="on">전체</button>
+    <button type="button" data-filter="unconfirmed">미확인만</button>
+    <button type="button" data-filter="target">대상만</button>
+    <button type="button" data-filter="missing">빠진 채널만</button>
+  </div>
+</header>
+<div class="hint">키보드: j/k 줄 이동 · t 대상 · s 건너뜀 · u 되돌리기 · o 채널 열기</div>
+<table>
+  <thead>
+    <tr>
+      <th>순위</th>
+      <th>채널</th>
+      <th class="num">구독자</th>
+      <th class="num">최근 10편 평균</th>
+      <th class="num">적합도</th>
+      <th>마지막 업로드</th>
+      <th>상태 · 이유</th>
+      <th>본인 표현</th>
+      <th>최근 영상</th>
+      <th>결정</th>
+    </tr>
+  </thead>
+  <tbody id="rows"></tbody>
+</table>
+<div class="empty" id="empty" hidden>표시할 채널이 없다.</div>
+
+<script>
+(function () {
+  "use strict";
+
+  var HEADERS = { "Content-Type": "application/json", "X-YTS-Review": "1" };
+  var STATUS_TEXT = { target: "대상", skip: "건너뜀", unconfirmed: "미확인" };
+  var REASON_TEXT = {
+    operator: "운영자 결정", self_tag: "본인 표현", inactive: "활동 없음", no_evidence: "근거 없음"
+  };
+  var DROP_TEXT = { low_fit: "적합도", stale: "지난 날짜" };
+
+  var state = { episode: "", rows: [], labels: {}, filter: "all", selected: "" };
+
+  var el = {
+    episode: document.getElementById("episode"),
+    counts: document.getElementById("counts"),
+    filters: document.getElementById("filters"),
+    rows: document.getElementById("rows"),
+    empty: document.getElementById("empty")
+  };
+
+  function fmtNum(v) {
+    return typeof v === "number" ? v.toLocaleString("ko-KR") : "-";
+  }
+
+  function fmtDate(v) {
+    return v ? String(v).slice(0, 10) : "-";
+  }
+
+  function el_(tag, cls, text) {
+    var node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  function labelOf(attr, value) {
+    var table = state.labels[attr] || {};
+    return table[value] || value;
+  }
+
+  function isMissing(row) {
+    return row.rank === null || row.rank === undefined;
+  }
+
+  function visibleRows() {
+    return state.rows.filter(function (row) {
+      if (state.filter === "unconfirmed") return row.status === "unconfirmed";
+      if (state.filter === "target") return row.status === "target";
+      if (state.filter === "missing") return isMissing(row);
+      return true;
+    });
+  }
+
+  function hasRejected(row) {
+    return (row.tags || []).some(function (t) { return t.status === "rejected"; });
+  }
+
+  function buildRank(row) {
+    var td = el_("td", "num");
+    if (!isMissing(row)) {
+      td.textContent = String(row.rank);
+      return td;
+    }
+    var text = "빠짐";
+    if (row.dropped === "low_fit") text = "빠짐: 적합도 " + (typeof row.fit === "number" ? row.fit.toFixed(2) : "-");
+    else if (row.dropped === "stale") text = "빠짐: 지난 날짜";
+    td.appendChild(el_("span", "", text));
+    td.style.color = "#8a909b";
+    return td;
+  }
+
+  function buildChannel(row) {
+    var td = el_("td");
+    var link = el_("a", "", row.title || row.channel_id);
+    link.href = row.channel_url;
+    link.target = "_blank";
+    link.rel = "noopener";
+    td.appendChild(link);
+    return td;
+  }
+
+  function buildStatus(row) {
+    var td = el_("td");
+    var badge = el_("span", "badge st-" + row.status, STATUS_TEXT[row.status] || row.status);
+    td.appendChild(badge);
+    td.appendChild(el_("span", "reason", REASON_TEXT[row.reason] || row.reason));
+    return td;
+  }
+
+  function buildTags(row) {
+    var td = el_("td");
+    (row.tags || []).forEach(function (tag) {
+      var rejected = tag.status === "rejected";
+      var chip = el_("span", "chip" + (rejected ? " rejected" : ""), labelOf(tag.attr, tag.value));
+      var btn = el_("button", "", rejected ? "되살리기" : "✕");
+      btn.type = "button";
+      btn.title = rejected ? "되살리기" : "거절";
+      btn.addEventListener("click", function () {
+        postTag(row, tag, rejected ? "auto" : "rejected");
+      });
+      chip.appendChild(btn);
+      td.appendChild(chip);
+      td.appendChild(el_("span", "evidence", "근거: " + (tag.evidence || "-")));
+    });
+    if (!(row.tags || []).length) td.appendChild(el_("span", "reason", "없음"));
+    return td;
+  }
+
+  function buildTitles(row) {
+    var td = el_("td");
+    var list = el_("ul", "titles");
+    (row.recent_titles || []).forEach(function (title) {
+      list.appendChild(el_("li", "", title));
+    });
+    td.appendChild(list);
+    return td;
+  }
+
+  function buildActions(row) {
+    var td = el_("td", "actions");
+    [["대상", "target"], ["건너뜀", "skip"], ["되돌리기", "clear"]].forEach(function (pair) {
+      var btn = el_("button", "", pair[0]);
+      btn.type = "button";
+      btn.addEventListener("click", function () { postDecision(row, pair[1]); });
+      td.appendChild(btn);
+    });
+    return td;
+  }
+
+  function buildRow(row) {
+    var tr = el_("tr");
+    tr.dataset.cid = row.channel_id;
+    if (isMissing(row)) tr.classList.add("dropped");
+    if (hasRejected(row)) tr.classList.add("rejected-row");
+    if (state.selected === row.channel_id) tr.classList.add("sel");
+    tr.appendChild(buildRank(row));
+    tr.appendChild(buildChannel(row));
+    tr.appendChild(el_("td", "num", fmtNum(row.subscribers)));
+    tr.appendChild(el_("td", "num", fmtNum(row.avg_views_recent)));
+    tr.appendChild(el_("td", "num", typeof row.fit === "number" ? row.fit.toFixed(2) : "-"));
+    tr.appendChild(el_("td", "", fmtDate(row.last_upload_at)));
+    tr.appendChild(buildStatus(row));
+    tr.appendChild(buildTags(row));
+    tr.appendChild(buildTitles(row));
+    tr.appendChild(buildActions(row));
+    return tr;
+  }
+
+  function setError(cid, message) {
+    var tr = el.rows.querySelector('tr[data-cid="' + cid + '"]');
+    if (!tr) return;
+    var old = tr.querySelector(".err");
+    if (old) old.remove();
+    var td = tr.lastElementChild;
+    td.appendChild(el_("div", "err", message));
+  }
+
+  function renderCounts() {
+    var counts = { target: 0, skip: 0, unconfirmed: 0 };
+    state.rows.forEach(function (row) { counts[row.status] = (counts[row.status] || 0) + 1; });
+    el.counts.textContent = "";
+    [["대상", counts.target], ["건너뜀", counts.skip], ["미확인", counts.unconfirmed]].forEach(function (pair) {
+      el.counts.appendChild(el_("span", "", pair[0] + " " + pair[1]));
+    });
+  }
+
+  function renderAll() {
+    renderCounts();
+    el.rows.textContent = "";
+    var rows = visibleRows();
+    el.empty.hidden = rows.length > 0;
+    rows.forEach(function (row) { el.rows.appendChild(buildRow(row)); });
+    if (!state.selected || !rows.some(function (r) { return r.channel_id === state.selected; })) {
+      state.selected = rows.length ? rows[0].channel_id : "";
+    }
+    markSelected();
+  }
+
+  function markSelected() {
+    Array.prototype.forEach.call(el.rows.querySelectorAll("tr"), function (tr) {
+      tr.classList.toggle("sel", tr.dataset.cid === state.selected);
+    });
+  }
+
+  function replaceRow(newRow) {
+    var idx = state.rows.findIndex(function (r) { return r.channel_id === newRow.channel_id; });
+    if (idx >= 0) state.rows[idx] = newRow;
+    renderCounts();
+    var tr = el.rows.querySelector('tr[data-cid="' + newRow.channel_id + '"]');
+    var stillVisible = visibleRows().some(function (r) { return r.channel_id === newRow.channel_id; });
+    if (!tr) { renderAll(); return; }
+    if (!stillVisible) { renderAll(); return; }
+    el.rows.replaceChild(buildRow(newRow), tr);
+    markSelected();
+  }
+
+  function postJson(url, payload) {
+    return fetch(url, {
+      method: "POST",
+      headers: HEADERS,
+      body: JSON.stringify(payload)
+    }).then(function (res) {
+      return res.json().then(function (data) {
+        if (!res.ok) throw new Error(data.error || ("HTTP " + res.status));
+        return data;
+      });
+    });
+  }
+
+  function postDecision(row, status) {
+    postJson("/api/decision", {
+      episode: state.episode, channel_id: row.channel_id, status: status, note: ""
+    }).then(function (data) {
+      if (data.row) replaceRow(data.row);
+      else renderAll();
+    }).catch(function (err) {
+      setError(row.channel_id, "저장 실패: " + err.message);
+    });
+  }
+
+  function postTag(row, tag, status) {
+    postJson("/api/tag", {
+      episode: state.episode, channel_id: row.channel_id,
+      attr: tag.attr, value: tag.value, status: status
+    }).then(function (data) {
+      if (data.row) replaceRow(data.row);
+      else renderAll();
+    }).catch(function (err) {
+      setError(row.channel_id, "저장 실패: " + err.message);
+    });
+  }
+
+  function loadQueue() {
+    fetch("/api/queue?episode=" + encodeURIComponent(state.episode))
+      .then(function (res) {
+        return res.json().then(function (data) {
+          if (!res.ok) throw new Error(data.error || ("HTTP " + res.status));
+          return data;
+        });
+      })
+      .then(function (data) {
+        state.rows = data.rows || [];
+        state.labels = data.labels || {};
+        state.selected = "";
+        renderAll();
+      })
+      .catch(function (err) {
+        el.rows.textContent = "";
+        el.empty.hidden = false;
+        el.empty.textContent = "목록을 불러오지 못했다: " + err.message;
+      });
+  }
+
+  function setFilter(name) {
+    state.filter = name;
+    Array.prototype.forEach.call(el.filters.querySelectorAll("button"), function (btn) {
+      btn.classList.toggle("on", btn.dataset.filter === name);
+    });
+    renderAll();
+  }
+
+  function moveSelection(delta) {
+    var rows = visibleRows();
+    if (!rows.length) return;
+    var idx = rows.findIndex(function (r) { return r.channel_id === state.selected; });
+    var next = Math.min(rows.length - 1, Math.max(0, (idx < 0 ? 0 : idx) + delta));
+    state.selected = rows[next].channel_id;
+    markSelected();
+    var tr = el.rows.querySelector('tr[data-cid="' + state.selected + '"]');
+    if (tr && tr.scrollIntoView) tr.scrollIntoView({ block: "nearest" });
+  }
+
+  function selectedRow() {
+    return state.rows.find(function (r) { return r.channel_id === state.selected; }) || null;
+  }
+
+  document.addEventListener("keydown", function (ev) {
+    var tag = ev.target && ev.target.tagName;
+    if (tag === "SELECT" || tag === "INPUT" || tag === "TEXTAREA") return;
+    if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+    var row = selectedRow();
+    if (ev.key === "j") { moveSelection(1); }
+    else if (ev.key === "k") { moveSelection(-1); }
+    else if (ev.key === "t" && row) { postDecision(row, "target"); }
+    else if (ev.key === "s" && row) { postDecision(row, "skip"); }
+    else if (ev.key === "u" && row) { postDecision(row, "clear"); }
+    else if (ev.key === "o" && row) { window.open(row.channel_url, "_blank", "noopener"); }
+    else { return; }
+    ev.preventDefault();
+  });
+
+  el.episode.addEventListener("change", function () {
+    state.episode = el.episode.value;
+    loadQueue();
+  });
+
+  el.filters.addEventListener("click", function (ev) {
+    var name = ev.target && ev.target.dataset ? ev.target.dataset.filter : undefined;
+    if (name) setFilter(name);
+  });
+
+  fetch("/api/episodes")
+    .then(function (res) { return res.json(); })
+    .then(function (data) {
+      (data.episodes || []).forEach(function (ep) {
+        var opt = el_("option", "", ep.title + " (" + ep.key + ")");
+        opt.value = ep.key;
+        el.episode.appendChild(opt);
+      });
+      if (el.episode.options.length) {
+        state.episode = el.episode.value;
+        loadQueue();
+      }
+    });
+})();
+</script>
+</body>
+</html>

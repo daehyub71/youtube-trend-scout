@@ -1,0 +1,367 @@
+{
+  "schema": "site/1",
+  "channel_id": "UCfakeChannel00000000006",
+  "title": "예시 채널 바",
+  "handle": "@fakehiker06",
+  "url": "https://www.youtube.com/channel/UCfakeChannel00000000006",
+  "avatar_url": null,
+  "blurb": "혼자 오르는 여자의 산 기록을 올립니다.",
+  "subscribers": 98000,
+  "total_views": 8036000,
+  "long_count": 58,
+  "short_count": 12,
+  "first_video_at": "2022-04-15T09:00:00+09:00",
+  "last_upload_at": "2026-12-11T20:00:00+09:00",
+  "latest_video": {
+    "video_id": "fakeVid0101",
+    "title": "예시 영상 6-1",
+    "published_at": "2026-12-11T20:00:00+09:00"
+  },
+  "attributes": [
+    {
+      "attr": "gender",
+      "value": "female",
+      "label": "여성",
+      "evidence": "채널 소개 「혼자 오르는 여자의 산 기록」"
+    },
+    {
+      "attr": "age",
+      "value": "30s",
+      "label": "30대",
+      "evidence": "채널 소개 「서른 번째 겨울 산행」"
+    },
+    {
+      "attr": "group",
+      "value": "solo",
+      "label": "혼자",
+      "evidence": "채널 소개 「혼자 떠나는 산」"
+    }
+  ],
+  "description": "예시 채널 소개입니다. 실제 채널이 아닙니다.",
+  "topics": [
+    "hiking"
+  ],
+  "episodes": [
+    {
+      "key": "hiking-female",
+      "title": "요즘 뜨는 여자 등산 유튜버 TOP10"
+    }
+  ],
+  "series": [
+    {
+      "date": "2026-11-16",
+      "subscribers": 97913,
+      "total_views": 8009900
+    },
+    {
+      "date": "2026-11-17",
+      "subscribers": 97916,
+      "total_views": 8010800
+    },
+    {
+      "date": "2026-11-18",
+      "subscribers": 97919,
+      "total_views": 8011700
+    },
+    {
+      "date": "2026-11-19",
+      "subscribers": 97922,
+      "total_views": 8012600
+    },
+    {
+      "date": "2026-11-20",
+      "subscribers": 97925,
+      "total_views": 8013500
+    },
+    {
+      "date": "2026-11-21",
+      "subscribers": 97928,
+      "total_views": 8014400
+    },
+    {
+      "date": "2026-11-22",
+      "subscribers": 97931,
+      "total_views": 8015300
+    },
+    {
+      "date": "2026-11-23",
+      "subscribers": 97934,
+      "total_views": 8016200
+    },
+    {
+      "date": "2026-11-24",
+      "subscribers": 97937,
+      "total_views": 8017100
+    },
+    {
+      "date": "2026-11-25",
+      "subscribers": 97940,
+      "total_views": 8018000
+    },
+    {
+      "date": "2026-11-26",
+      "subscribers": 97943,
+      "total_views": 8018900
+    },
+    {
+      "date": "2026-11-27",
+      "subscribers": 97946,
+      "total_views": 8019800
+    },
+    {
+      "date": "2026-11-28",
+      "subscribers": 97949,
+      "total_views": 8020700
+    },
+    {
+      "date": "2026-11-29",
+      "subscribers": 97952,
+      "total_views": 8021600
+    },
+    {
+      "date": "2026-11-30",
+      "subscribers": 97955,
+      "total_views": 8022500
+    },
+    {
+      "date": "2026-12-01",
+      "subscribers": 97958,
+      "total_views": 8023400
+    },
+    {
+      "date": "2026-12-02",
+      "subscribers": 97961,
+      "total_views": 8024300
+    },
+    {
+      "date": "2026-12-03",
+      "subscribers": 97964,
+      "total_views": 8025200
+    },
+    {
+      "date": "2026-12-04",
+      "subscribers": 97967,
+      "total_views": 8026100
+    },
+    {
+      "date": "2026-12-05",
+      "subscribers": 97970,
+      "total_views": 8027000
+    },
+    {
+      "date": "2026-12-06",
+      "subscribers": 97973,
+      "total_views": 8027900
+    },
+    {
+      "date": "2026-12-07",
+      "subscribers": 97976,
+      "total_views": 8028800
+    },
+    {
+      "date": "2026-12-08",
+      "subscribers": 97979,
+      "total_views": 8029700
+    },
+    {
+      "date": "2026-12-09",
+      "subscribers": 97982,
+      "total_views": 8030600
+    },
+    {
+      "date": "2026-12-10",
+      "subscribers": 97985,
+      "total_views": 8031500
+    },
+    {
+      "date": "2026-12-11",
+      "subscribers": 97988,
+      "total_views": 8032400
+    },
+    {
+      "date": "2026-12-12",
+      "subscribers": 97991,
+      "total_views": 8033300
+    },
+    {
+      "date": "2026-12-13",
+      "subscribers": 97994,
+      "total_views": 8034200
+    },
+    {
+      "date": "2026-12-14",
+      "subscribers": 97997,
+      "total_views": 8035100
+    },
+    {
+      "date": "2026-12-15",
+      "subscribers": 98000,
+      "total_views": 8036000
+    }
+  ],
+  "recent_videos": [
+    {
+      "video_id": "fakeVid0101",
+      "title": "예시 영상 6-1",
+      "published_at": "2026-12-15T20:00:00+09:00",
+      "views": 6862,
+      "is_short": false
+    },
+    {
+      "video_id": "fakeVid0102",
+      "title": "예시 영상 6-2",
+      "published_at": "2026-12-14T20:00:00+09:00",
+      "views": 8405,
+      "is_short": false
+    },
+    {
+      "video_id": "fakeVid0103",
+      "title": "예시 영상 6-3",
+      "published_at": "2026-12-13T20:00:00+09:00",
+      "views": 9948,
+      "is_short": false
+    },
+    {
+      "video_id": "fakeVid0104",
+      "title": "예시 영상 6-4",
+      "published_at": "2026-12-12T20:00:00+09:00",
+      "views": 11491,
+      "is_short": false
+    },
+    {
+      "video_id": "fakeVid0105",
+      "title": "예시 영상 6-5",
+      "published_at": "2026-12-11T20:00:00+09:00",
+      "views": 13034,
+      "is_short": true
+    },
+    {
+      "video_id": "fakeVid0106",
+      "title": "예시 영상 6-6",
+      "published_at": "2026-12-10T20:00:00+09:00",
+      "views": 14577,
+      "is_short": false
+    },
+    {
+      "video_id": "fakeVid0107",
+      "title": "예시 영상 6-7",
+      "published_at": "2026-12-09T20:00:00+09:00",
+      "views": 16120,
+      "is_short": false
+    },
+    {
+      "video_id": "fakeVid0108",
+      "title": "예시 영상 6-8",
+      "published_at": "2026-12-08T20:00:00+09:00",
+      "views": 17663,
+      "is_short": false
+    },
+    {
+      "video_id": "fakeVid0109",
+      "title": "예시 영상 6-9",
+      "published_at": "2026-12-07T20:00:00+09:00",
+      "views": 19206,
+      "is_short": false
+    },
+    {
+      "video_id": "fakeVid0110",
+      "title": "예시 영상 6-10",
+      "published_at": "2026-12-06T20:00:00+09:00",
+      "views": 20749,
+      "is_short": true
+    },
+    {
+      "video_id": "fakeVid0111",
+      "title": "예시 영상 6-11",
+      "published_at": "2026-12-05T20:00:00+09:00",
+      "views": 22292,
+      "is_short": false
+    },
+    {
+      "video_id": "fakeVid0112",
+      "title": "예시 영상 6-12",
+      "published_at": "2026-12-04T20:00:00+09:00",
+      "views": 23835,
+      "is_short": false
+    },
+    {
+      "video_id": "fakeVid0113",
+      "title": "예시 영상 6-13",
+      "published_at": "2026-12-03T20:00:00+09:00",
+      "views": 25378,
+      "is_short": false
+    },
+    {
+      "video_id": "fakeVid0114",
+      "title": "예시 영상 6-14",
+      "published_at": "2026-12-02T20:00:00+09:00",
+      "views": 26921,
+      "is_short": false
+    },
+    {
+      "video_id": "fakeVid0115",
+      "title": "예시 영상 6-15",
+      "published_at": "2026-12-15T20:00:00+09:00",
+      "views": 28464,
+      "is_short": true
+    },
+    {
+      "video_id": "fakeVid0116",
+      "title": "예시 영상 6-16",
+      "published_at": "2026-12-14T20:00:00+09:00",
+      "views": 30007,
+      "is_short": false
+    },
+    {
+      "video_id": "fakeVid0117",
+      "title": "예시 영상 6-17",
+      "published_at": "2026-12-13T20:00:00+09:00",
+      "views": 31550,
+      "is_short": false
+    },
+    {
+      "video_id": "fakeVid0118",
+      "title": "예시 영상 6-18",
+      "published_at": "2026-12-12T20:00:00+09:00",
+      "views": 33093,
+      "is_short": false
+    },
+    {
+      "video_id": "fakeVid0119",
+      "title": "예시 영상 6-19",
+      "published_at": "2026-12-11T20:00:00+09:00",
+      "views": 34636,
+      "is_short": false
+    },
+    {
+      "video_id": "fakeVid0120",
+      "title": "예시 영상 6-20",
+      "published_at": "2026-12-10T20:00:00+09:00",
+      "views": 36179,
+      "is_short": true
+    }
+  ],
+  "popular_videos": [
+    {
+      "video_id": "fakeVid0120",
+      "title": "예시 영상 6-20",
+      "published_at": "2026-12-10T20:00:00+09:00",
+      "views": 36179,
+      "is_short": true
+    },
+    {
+      "video_id": "fakeVid0119",
+      "title": "예시 영상 6-19",
+      "published_at": "2026-12-11T20:00:00+09:00",
+      "views": 34636,
+      "is_short": false
+    },
+    {
+      "video_id": "fakeVid0118",
+      "title": "예시 영상 6-18",
+      "published_at": "2026-12-12T20:00:00+09:00",
+      "views": 33093,
+      "is_short": false
+    }
+  ]
+}

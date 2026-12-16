@@ -1,0 +1,430 @@
+{
+  "schema": "site/1",
+  "key": "hiking",
+  "label": "등산",
+  "field": "outdoor",
+  "bg": "/topic-bg/hiking.jpg",
+  "asof": "2026-12-15T06:30:00+09:00",
+  "channels": [
+    {
+      "channel_id": "UCfakeChannel00000000001",
+      "title": "예시 채널 가",
+      "handle": "@fakehiker01",
+      "url": "https://www.youtube.com/channel/UCfakeChannel00000000001",
+      "avatar_url": null,
+      "blurb": "혼자 오르는 여자의 산 기록을 올립니다.",
+      "subscribers": 4200,
+      "total_views": 197400,
+      "long_count": 43,
+      "short_count": 5,
+      "first_video_at": "2017-04-15T09:00:00+09:00",
+      "last_upload_at": "2026-12-11T20:00:00+09:00",
+      "latest_video": {
+        "video_id": "fakeVid0001",
+        "title": "예시 영상 1-1",
+        "published_at": "2026-12-11T20:00:00+09:00"
+      },
+      "attributes": [
+        {
+          "attr": "gender",
+          "value": "female",
+          "label": "여성",
+          "evidence": "채널 소개 「혼자 오르는 여자의 산 기록」"
+        },
+        {
+          "attr": "age",
+          "value": "40s",
+          "label": "40대",
+          "evidence": "채널 소개 「마흔에 시작한 등산」"
+        }
+      ]
+    },
+    {
+      "channel_id": "UCfakeChannel00000000002",
+      "title": "예시 채널 나",
+      "handle": "@fakehiker02",
+      "url": "https://www.youtube.com/channel/UCfakeChannel00000000002",
+      "avatar_url": null,
+      "blurb": "혼자 오르는 여자의 산 기록을 올립니다.",
+      "subscribers": 8800,
+      "total_views": 475200,
+      "long_count": 46,
+      "short_count": 10,
+      "first_video_at": "2026-03-02T09:00:00+09:00",
+      "last_upload_at": "2026-12-12T20:00:00+09:00",
+      "latest_video": {
+        "video_id": "fakeVid0021",
+        "title": "예시 영상 2-1",
+        "published_at": "2026-12-12T20:00:00+09:00"
+      },
+      "attributes": [
+        {
+          "attr": "gender",
+          "value": "female",
+          "label": "여성",
+          "evidence": "채널 소개 「혼자 오르는 여자의 산 기록」"
+        },
+        {
+          "attr": "age",
+          "value": "30s",
+          "label": "30대",
+          "evidence": "채널 소개 「서른 번째 겨울 산행」"
+        }
+      ]
+    },
+    {
+      "channel_id": "UCfakeChannel00000000003",
+      "title": "예시 채널 다",
+      "handle": "@fakehiker03",
+      "url": "https://www.youtube.com/channel/UCfakeChannel00000000003",
+      "avatar_url": null,
+      "blurb": "혼자 오르는 여자의 산 기록을 올립니다.",
+      "subscribers": 15300,
+      "total_views": 933300,
+      "long_count": 49,
+      "short_count": 15,
+      "first_video_at": "2019-04-15T09:00:00+09:00",
+      "last_upload_at": "2026-12-13T20:00:00+09:00",
+      "latest_video": {
+        "video_id": "fakeVid0041",
+        "title": "예시 영상 3-1",
+        "published_at": "2026-12-13T20:00:00+09:00"
+      },
+      "attributes": [
+        {
+          "attr": "gender",
+          "value": "female",
+          "label": "여성",
+          "evidence": "채널 소개 「혼자 오르는 여자의 산 기록」"
+        },
+        {
+          "attr": "age",
+          "value": "40s",
+          "label": "40대",
+          "evidence": "채널 소개 「마흔에 시작한 등산」"
+        },
+        {
+          "attr": "group",
+          "value": "solo",
+          "label": "혼자",
+          "evidence": "채널 소개 「혼자 떠나는 산」"
+        }
+      ]
+    },
+    {
+      "channel_id": "UCfakeChannel00000000004",
+      "title": "예시 채널 라",
+      "handle": "@fakehiker04",
+      "url": "https://www.youtube.com/channel/UCfakeChannel00000000004",
+      "avatar_url": null,
+      "blurb": "혼자 오르는 여자의 산 기록을 올립니다.",
+      "subscribers": 23100,
+      "total_views": 1570800,
+      "long_count": 52,
+      "short_count": 2,
+      "first_video_at": "2020-04-15T09:00:00+09:00",
+      "last_upload_at": "2026-12-14T20:00:00+09:00",
+      "latest_video": {
+        "video_id": "fakeVid0061",
+        "title": "예시 영상 4-1",
+        "published_at": "2026-12-14T20:00:00+09:00"
+      },
+      "attributes": [
+        {
+          "attr": "gender",
+          "value": "female",
+          "label": "여성",
+          "evidence": "채널 소개 「혼자 오르는 여자의 산 기록」"
+        },
+        {
+          "attr": "age",
+          "value": "30s",
+          "label": "30대",
+          "evidence": "채널 소개 「서른 번째 겨울 산행」"
+        }
+      ]
+    },
+    {
+      "channel_id": "UCfakeChannel00000000005",
+      "title": "예시 채널 마",
+      "handle": "@fakehiker05",
+      "url": "https://www.youtube.com/channel/UCfakeChannel00000000005",
+      "avatar_url": null,
+      "blurb": "혼자 오르는 여자의 산 기록을 올립니다.",
+      "subscribers": 46000,
+      "total_views": 3450000,
+      "long_count": 55,
+      "short_count": 7,
+      "first_video_at": "2026-06-02T09:00:00+09:00",
+      "last_upload_at": "2026-12-10T20:00:00+09:00",
+      "latest_video": {
+        "video_id": "fakeVid0081",
+        "title": "예시 영상 5-1",
+        "published_at": "2026-12-10T20:00:00+09:00"
+      },
+      "attributes": [
+        {
+          "attr": "gender",
+          "value": "female",
+          "label": "여성",
+          "evidence": "채널 소개 「혼자 오르는 여자의 산 기록」"
+        },
+        {
+          "attr": "age",
+          "value": "40s",
+          "label": "40대",
+          "evidence": "채널 소개 「마흔에 시작한 등산」"
+        }
+      ]
+    },
+    {
+      "channel_id": "UCfakeChannel00000000006",
+      "title": "예시 채널 바",
+      "handle": "@fakehiker06",
+      "url": "https://www.youtube.com/channel/UCfakeChannel00000000006",
+      "avatar_url": null,
+      "blurb": "혼자 오르는 여자의 산 기록을 올립니다.",
+      "subscribers": 98000,
+      "total_views": 8036000,
+      "long_count": 58,
+      "short_count": 12,
+      "first_video_at": "2022-04-15T09:00:00+09:00",
+      "last_upload_at": "2026-12-11T20:00:00+09:00",
+      "latest_video": {
+        "video_id": "fakeVid0101",
+        "title": "예시 영상 6-1",
+        "published_at": "2026-12-11T20:00:00+09:00"
+      },
+      "attributes": [
+        {
+          "attr": "gender",
+          "value": "female",
+          "label": "여성",
+          "evidence": "채널 소개 「혼자 오르는 여자의 산 기록」"
+        },
+        {
+          "attr": "age",
+          "value": "30s",
+          "label": "30대",
+          "evidence": "채널 소개 「서른 번째 겨울 산행」"
+        },
+        {
+          "attr": "group",
+          "value": "solo",
+          "label": "혼자",
+          "evidence": "채널 소개 「혼자 떠나는 산」"
+        }
+      ]
+    },
+    {
+      "channel_id": "UCfakeChannel00000000007",
+      "title": "예시 채널 사",
+      "handle": "@fakehiker07",
+      "url": "https://www.youtube.com/channel/UCfakeChannel00000000007",
+      "avatar_url": null,
+      "blurb": "혼자 오르는 여자의 산 기록을 올립니다.",
+      "subscribers": 120000,
+      "total_views": 10680000,
+      "long_count": 61,
+      "short_count": 17,
+      "first_video_at": "2023-04-15T09:00:00+09:00",
+      "last_upload_at": "2026-12-12T20:00:00+09:00",
+      "latest_video": {
+        "video_id": "fakeVid0121",
+        "title": "예시 영상 7-1",
+        "published_at": "2026-12-12T20:00:00+09:00"
+      },
+      "attributes": [
+        {
+          "attr": "gender",
+          "value": "female",
+          "label": "여성",
+          "evidence": "채널 소개 「혼자 오르는 여자의 산 기록」"
+        },
+        {
+          "attr": "age",
+          "value": "40s",
+          "label": "40대",
+          "evidence": "채널 소개 「마흔에 시작한 등산」"
+        }
+      ]
+    },
+    {
+      "channel_id": "UCfakeChannel00000000008",
+      "title": "예시 채널 아",
+      "handle": "@fakehiker08",
+      "url": "https://www.youtube.com/channel/UCfakeChannel00000000008",
+      "avatar_url": null,
+      "blurb": "혼자 오르는 여자의 산 기록을 올립니다.",
+      "subscribers": 240000,
+      "total_views": 23040000,
+      "long_count": 64,
+      "short_count": 4,
+      "first_video_at": "2026-09-02T09:00:00+09:00",
+      "last_upload_at": "2026-12-13T20:00:00+09:00",
+      "latest_video": {
+        "video_id": "fakeVid0141",
+        "title": "예시 영상 8-1",
+        "published_at": "2026-12-13T20:00:00+09:00"
+      },
+      "attributes": [
+        {
+          "attr": "gender",
+          "value": "female",
+          "label": "여성",
+          "evidence": "채널 소개 「혼자 오르는 여자의 산 기록」"
+        },
+        {
+          "attr": "age",
+          "value": "30s",
+          "label": "30대",
+          "evidence": "채널 소개 「서른 번째 겨울 산행」"
+        }
+      ]
+    },
+    {
+      "channel_id": "UCfakeChannel00000000009",
+      "title": "예시 채널 자",
+      "handle": "@fakehiker09",
+      "url": "https://www.youtube.com/channel/UCfakeChannel00000000009",
+      "avatar_url": null,
+      "blurb": "혼자 오르는 여자의 산 기록을 올립니다.",
+      "subscribers": 510000,
+      "total_views": 52530000,
+      "long_count": 42,
+      "short_count": 9,
+      "first_video_at": "2017-04-15T09:00:00+09:00",
+      "last_upload_at": "2026-12-14T20:00:00+09:00",
+      "latest_video": {
+        "video_id": "fakeVid0161",
+        "title": "예시 영상 9-1",
+        "published_at": "2026-12-14T20:00:00+09:00"
+      },
+      "attributes": [
+        {
+          "attr": "gender",
+          "value": "female",
+          "label": "여성",
+          "evidence": "채널 소개 「혼자 오르는 여자의 산 기록」"
+        },
+        {
+          "attr": "age",
+          "value": "40s",
+          "label": "40대",
+          "evidence": "채널 소개 「마흔에 시작한 등산」"
+        },
+        {
+          "attr": "group",
+          "value": "solo",
+          "label": "혼자",
+          "evidence": "채널 소개 「혼자 떠나는 산」"
+        }
+      ]
+    },
+    {
+      "channel_id": "UCfakeChannel00000000010",
+      "title": "예시 채널 차",
+      "handle": "@fakehiker10",
+      "url": "https://www.youtube.com/channel/UCfakeChannel00000000010",
+      "avatar_url": null,
+      "blurb": "혼자 오르는 여자의 산 기록을 올립니다.",
+      "subscribers": 1300000,
+      "total_views": 143000000,
+      "long_count": 45,
+      "short_count": 14,
+      "first_video_at": "2018-04-15T09:00:00+09:00",
+      "last_upload_at": "2026-12-10T20:00:00+09:00",
+      "latest_video": {
+        "video_id": "fakeVid0181",
+        "title": "예시 영상 10-1",
+        "published_at": "2026-12-10T20:00:00+09:00"
+      },
+      "attributes": [
+        {
+          "attr": "gender",
+          "value": "female",
+          "label": "여성",
+          "evidence": "채널 소개 「혼자 오르는 여자의 산 기록」"
+        },
+        {
+          "attr": "age",
+          "value": "30s",
+          "label": "30대",
+          "evidence": "채널 소개 「서른 번째 겨울 산행」"
+        }
+      ]
+    },
+    {
+      "channel_id": "UCfakeChannel00000000011",
+      "title": "예시 채널 카",
+      "handle": "@fakehiker11",
+      "url": "https://www.youtube.com/channel/UCfakeChannel00000000011",
+      "avatar_url": null,
+      "blurb": "혼자 오르는 여자의 산 기록을 올립니다.",
+      "subscribers": 3400000,
+      "total_views": 397800000,
+      "long_count": 48,
+      "short_count": 1,
+      "first_video_at": "2026-03-02T09:00:00+09:00",
+      "last_upload_at": "2026-12-11T20:00:00+09:00",
+      "latest_video": {
+        "video_id": "fakeVid0201",
+        "title": "예시 영상 11-1",
+        "published_at": "2026-12-11T20:00:00+09:00"
+      },
+      "attributes": [
+        {
+          "attr": "gender",
+          "value": "female",
+          "label": "여성",
+          "evidence": "채널 소개 「혼자 오르는 여자의 산 기록」"
+        },
+        {
+          "attr": "age",
+          "value": "40s",
+          "label": "40대",
+          "evidence": "채널 소개 「마흔에 시작한 등산」"
+        }
+      ]
+    },
+    {
+      "channel_id": "UCfakeChannel00000000012",
+      "title": "예시 채널 타",
+      "handle": "@fakehiker12",
+      "url": "https://www.youtube.com/channel/UCfakeChannel00000000012",
+      "avatar_url": null,
+      "blurb": "혼자 오르는 여자의 산 기록을 올립니다.",
+      "subscribers": 780000,
+      "total_views": 96720000,
+      "long_count": 51,
+      "short_count": 6,
+      "first_video_at": "2020-04-15T09:00:00+09:00",
+      "last_upload_at": "2026-12-12T20:00:00+09:00",
+      "latest_video": {
+        "video_id": "fakeVid0221",
+        "title": "예시 영상 12-1",
+        "published_at": "2026-12-12T20:00:00+09:00"
+      },
+      "attributes": [
+        {
+          "attr": "gender",
+          "value": "female",
+          "label": "여성",
+          "evidence": "채널 소개 「혼자 오르는 여자의 산 기록」"
+        },
+        {
+          "attr": "age",
+          "value": "30s",
+          "label": "30대",
+          "evidence": "채널 소개 「서른 번째 겨울 산행」"
+        },
+        {
+          "attr": "group",
+          "value": "solo",
+          "label": "혼자",
+          "evidence": "채널 소개 「혼자 떠나는 산」"
+        }
+      ]
+    }
+  ]
+}

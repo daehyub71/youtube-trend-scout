@@ -1,0 +1,291 @@
+"""일일 스냅샷 (T1-8) — 주제 채널의 API 통계를 받아 지표를 계산하고 저장한다.
+
+긴 영상 재생목록(UULF…)이 있으면 15개만 받아 쇼츠를 가리고, 없으면 업로드 목록 50개를
+180초 기준으로 가린다. 유닛은 호출 전에 예산에서 빼므로 쿼터 초과 시 그 호출은 나가지 않는다.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from typing import Any
+
+from pipeline.api.quota import QuotaExceeded, load_budget, save_budget
+from pipeline.api.youtube import (
+    YouTubeApiError,
+    YouTubeClient,
+    long_playlist_id,
+    uploads_playlist_id,
+)
+from pipeline.ego.textnum import strip_contacts
+from pipeline.env import load_env
+from pipeline.metrics import close_calls, compute_metrics, rank, topic_fit
+from pipeline.models import ChannelMetrics, ChannelStats, VideoStats
+from pipeline.paths import cache_dir
+from pipeline.store import Store
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+LONG_PLAYLIST_ITEMS = 15
+UPLOADS_ITEMS = 50
+CHANNEL_CHUNK = 50
+PURGE_DAYS = 30
+RANK_ROWS_SHOWN = 40
+DROPPED_ROWS_SHOWN = 30
+
+
+def snapshot_channel(
+    channel_id: str, stats: ChannelStats, client: YouTubeClient, asof: str
+) -> tuple[list[VideoStats], ChannelMetrics]:
+    """채널 하나의 영상 통계와 지표를 받는다.
+
+    Args:
+        channel_id: 채널 ID ("UC…").
+        stats: 채널 통계(구독자 포함).
+        client: YouTube API 클라이언트.
+        asof: 집계 시각 ISO 8601.
+
+    Returns:
+        (받은 영상 목록, 채널 지표).
+    """
+    long_ids = client.fetch_playlist_video_ids(long_playlist_id(channel_id), LONG_PLAYLIST_ITEMS)
+    if long_ids:
+        videos = client.fetch_videos(long_ids)
+        return videos, compute_metrics(stats, videos, long_ids, asof)
+    uploads = client.fetch_playlist_video_ids(uploads_playlist_id(channel_id), UPLOADS_ITEMS)
+    videos = client.fetch_videos(uploads)
+    return videos, compute_metrics(stats, videos, None, asof)
+
+
+def _iso(moment: datetime) -> str:
+    """UTC ISO 8601 (…Z) 문자열로 바꾼다."""
+    return moment.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def purge_old_files(root: Path, cutoff_epoch: float) -> int:
+    """root 아래에서 수정 시각이 cutoff_epoch 보다 이전인 파일을 지운다.
+
+    Args:
+        root: 정리할 폴더. 없으면 0.
+        cutoff_epoch: 기준 시각(유닉스 초).
+
+    Returns:
+        지운 파일 수.
+    """
+    if not root.is_dir():
+        return 0
+    removed = 0
+    for path in list(root.rglob("*")):
+        if path.is_file() and path.stat().st_mtime < cutoff_epoch:
+            os.remove(path)
+            removed += 1
+    return removed
+
+
+def run(
+    topic: str,
+    store: Store,
+    client: YouTubeClient,
+    now: str,
+    file_roots: list[Path] | None = None,
+) -> dict[str, int]:
+    """주제의 채널 전부를 스냅샷한다.
+
+    묶음(50개)이나 채널 하나가 실패하면 세고 계속한다. 쿼터가 넘치면 멈춘다.
+    끝의 30일 삭제(저장소 표 · file_roots 의 파일)는 어떤 경우에도 실행한다.
+
+    Args:
+        topic: 주제 이름.
+        store: 저장소.
+        client: YouTube API 클라이언트.
+        now: 현재 시각 ISO 8601.
+        file_roots: 수정 시각 30일 지난 파일을 지울 폴더들. None 이면 파일은 건드리지 않는다.
+
+    Returns:
+        {"channels", "failed", "purged", "files", "units"} 값.
+    """
+    summary = {"channels": 0, "failed": 0, "purged": 0, "files": 0, "units": 0}
+    ids = store.channels_for_topic(topic)
+    try:
+        for start in range(0, len(ids), CHANNEL_CHUNK):
+            chunk = ids[start : start + CHANNEL_CHUNK]
+            try:
+                got = client.fetch_channels(chunk)
+            except YouTubeApiError:
+                summary["failed"] += len(chunk)
+                continue
+            found = {s.channel_id for s in got}
+            summary["failed"] += sum(1 for cid in chunk if cid not in found)
+            for stats in got:
+                try:
+                    videos, metrics = snapshot_channel(stats.channel_id, stats, client, now)
+                except YouTubeApiError:
+                    summary["failed"] += 1
+                    continue
+                store.upsert_channel(
+                    stats.channel_id,
+                    stats.title,
+                    "",
+                    strip_contacts(stats.description),
+                    "api",
+                    now,
+                    avatar_url=stats.thumbnail_url,
+                )
+                store.add_channel_snapshot(stats, now)
+                store.add_video_snapshots(videos, now)
+                store.save_metrics(metrics)
+                summary["channels"] += 1
+    except QuotaExceeded:
+        pass  # 쿼터 초과: 여기서 멈추고 이미 저장한 채널은 남긴다
+    finally:
+        cutoff_dt = datetime.fromisoformat(now) - timedelta(days=PURGE_DAYS)
+        summary["purged"] = sum(store.purge_older_than(_iso(cutoff_dt)).values())
+        if file_roots:
+            summary["files"] = sum(purge_old_files(root, cutoff_dt.timestamp()) for root in file_roots)
+        summary["units"] = client.budget.used
+    return summary
+
+
+def ranking_table(
+    topic: str,
+    store: Store,
+    keywords: list[str] | None = None,
+    min_fit: float = 0.0,
+    suffix_keywords: list[str] | None = None,
+) -> list[dict[str, Any]]:
+    """주제 채널의 최근 지표를 순위표로 만든다.
+
+    제외 규칙: 가장 최근 날짜(앞 10자)와 다른 날짜의 지표는 "stale", 적합도(fit)가 min_fit
+    미만이면 "low_fit". 제외된 채널은 rank None 으로 목록 끝에 붙는다. 순위 번호와
+    close_call 은 남은 채널끼리만 계산한다.
+
+    Args:
+        topic: 주제 이름.
+        store: 저장소.
+        keywords: 주제 키워드. 둘 다 None 이면 적합도 1.0.
+        min_fit: 이 값 미만이면 뺀다.
+        suffix_keywords: 토큰 접미 키워드.
+
+    Returns:
+        rank · channel_id · title · subscribers · avg_views_recent · n_used · efficiency ·
+        last_upload_at · close_call · fit · dropped 줄 목록.
+    """
+    entries: dict[str, tuple[ChannelMetrics, dict[str, object], float]] = {}
+    for cid in store.channels_for_topic(topic):
+        m = store.latest_metrics(cid)
+        if m is None:
+            continue
+        if keywords is None and suffix_keywords is None:
+            fit = 1.0
+        else:
+            fit = topic_fit(store.recent_video_titles(cid), keywords or [], suffix_keywords)
+        entries[cid] = (m, store.channel_info(cid) or {}, fit)
+
+    newest_day = max((m.asof[:10] for m, _, _ in entries.values()), default="")
+    kept: list[ChannelMetrics] = []
+    reasons: dict[str, str] = {}
+    for cid, (m, _, fit) in entries.items():
+        if m.asof[:10] != newest_day:
+            reasons[cid] = "stale"
+        elif fit < min_fit:
+            reasons[cid] = "low_fit"
+        else:
+            kept.append(m)
+    ranked = rank(kept)
+    close_ids = {cid for pair in close_calls(ranked) for cid in pair}
+
+    def row(m: ChannelMetrics, position: int | None, reason: str | None) -> dict[str, Any]:
+        info, fit = entries[m.channel_id][1], entries[m.channel_id][2]
+        return {
+            "rank": position,
+            "channel_id": m.channel_id,
+            "title": info.get("title", ""),
+            "subscribers": info.get("subscribers"),
+            "avg_views_recent": m.avg_views_recent,
+            "n_used": m.n_used,
+            "efficiency": m.efficiency,
+            "last_upload_at": m.last_upload_at,
+            "close_call": m.channel_id in close_ids,
+            "fit": fit,
+            "dropped": reason,
+        }
+
+    rows = [row(m, pos, None) for pos, m in enumerate(ranked, start=1)]
+    rows += [row(m, None, reasons[m.channel_id]) for m in rank([entries[c][0] for c in reasons])]
+    return rows
+
+
+def main(argv: list[str] | None = None) -> int:
+    """스냅샷 한 번(또는 --no-fetch 로 순위표만)을 돌리고 저장·출력한다.
+
+    쿼터 사용량은 태평양 날짜 기준으로 저장소에 누적하며, 끝나면(오류 포함) 저장한다.
+
+    Args:
+        argv: 명령줄 인자. None 이면 sys.argv.
+
+    Returns:
+        종료 코드.
+    """
+    parser = argparse.ArgumentParser(description="일일 스냅샷과 순위표")
+    parser.add_argument("--topic", required=True)
+    parser.add_argument("--no-fetch", action="store_true", help="API 없이 저장된 최신 지표로 순위표만")
+    args = parser.parse_args(argv)
+
+    topic_cfg = json.loads((PROJECT_ROOT / "config" / "topics.json").read_text(encoding="utf-8"))[args.topic]
+    keywords: list[str] | None = topic_cfg.get("keywords")
+    suffixes: list[str] | None = topic_cfg.get("suffix_keywords")
+    min_fit = float(topic_cfg.get("min_fit", 0.0))
+
+    now_dt = datetime.now(UTC)
+    now = _iso(now_dt)
+    summary_line = "API 호출 없음 (--no-fetch)"
+    with Store() as store:
+        if not args.no_fetch:
+            key = load_env(PROJECT_ROOT / ".env").get("YOUTUBE_API_KEY", "")
+            if not key:
+                print("중단: .env 에 YOUTUBE_API_KEY 가 없다")
+                return 1
+            budget = load_budget(store, now_dt)
+            client = YouTubeClient(key, budget)
+            try:
+                summary = run(
+                    args.topic,
+                    store,
+                    client,
+                    now,
+                    file_roots=[cache_dir() / "raw", cache_dir() / "m0" / "api"],
+                )
+            finally:
+                save_budget(store, budget, now_dt)
+            summary_line = (
+                f"채널 {summary['channels']} · 실패 {summary['failed']} · 삭제 {summary['purged']} · "
+                f"파일 정리 {summary['files']} · 오늘 누적 유닛 {summary['units']}"
+            )
+        table = ranking_table(
+            args.topic, store, keywords=keywords, min_fit=min_fit, suffix_keywords=suffixes
+        )
+    print(summary_line)
+
+    kept = [r for r in table if r["dropped"] is None]
+    dropped = [r for r in table if r["dropped"] is not None]
+    out_dir = cache_dir() / "out"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    (out_dir / f"ranking_{args.topic}.json").write_text(
+        json.dumps(table[:RANK_ROWS_SHOWN], ensure_ascii=False, indent=1), encoding="utf-8"
+    )
+    print("순위 avg_views fit 구독자 close 제목")
+    for r in kept[:RANK_ROWS_SHOWN]:
+        print(
+            f"{r['rank']:>3} {r['avg_views_recent'] or '-':>10} {r['fit']:>5.2f} "
+            f"{r['subscribers'] or '-':>10} {'*' if r['close_call'] else ' '} {r['title']}"
+        )
+    print(f"제외한 채널 {len(dropped)}개 (지난 날짜 · 주제 적합도 미달)")
+    for r in dropped[:DROPPED_ROWS_SHOWN]:
+        print(f"    {r['title']} · {r['dropped']} · fit {r['fit']:.2f} · avg {r['avg_views_recent'] or '-'}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

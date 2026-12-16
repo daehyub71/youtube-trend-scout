@@ -1,0 +1,104 @@
+import { render, screen } from "@testing-library/react";
+import path from "node:path";
+import { describe, expect, it, vi } from "vitest";
+
+import { ChannelView } from "@/components/channel/ChannelView";
+import { getChannel, getSite, listChannelIds } from "@/lib/data";
+import type { ChannelFile, SiteIndex } from "@/lib/types";
+
+// Chart.js 는 jsdom 에서 캔버스를 쓸 수 없으므로 가짜로 바꾼다.
+vi.mock("chart.js", () => {
+  class Chart {
+    static register() {}
+    constructor() {}
+    destroy() {}
+  }
+  const dummy = {};
+  return {
+    Chart,
+    Filler: dummy,
+    LinearScale: dummy,
+    CategoryScale: dummy,
+    LineController: dummy,
+    LineElement: dummy,
+    PointElement: dummy,
+    Tooltip: dummy,
+    BarController: dummy,
+    BarElement: dummy,
+  };
+});
+
+const FIXTURES = path.resolve(process.cwd(), "fixtures");
+
+function load(): { site: SiteIndex; channel: ChannelFile } {
+  const [firstId] = listChannelIds(FIXTURES);
+  return { site: getSite(FIXTURES), channel: getChannel(firstId, FIXTURES) };
+}
+
+describe("채널 상세 · 숫자 칸", () => {
+  it("수락 전: 네 번째 칸은 최근 업로드, 라벤더 안내 띠가 있다", () => {
+    const { site, channel } = load();
+    render(<ChannelView site={site} channel={channel} />);
+    expect(screen.getByText("최근 업로드")).toBeInTheDocument();
+    expect(screen.queryByText("업로드 주기")).not.toBeInTheDocument();
+    expect(screen.getByText("수락 뒤에만 보이는 칸: 최근 10편 평균 · 속한 편 순위")).toBeInTheDocument();
+  });
+
+  it("수락 뒤: 네 번째 칸은 업로드 주기, 라벤더 띠는 없다", () => {
+    const { site, channel } = load();
+    const ranked = { ...channel, upload_interval_days: 3.5 };
+    render(<ChannelView site={{ ...site, ranking_public: true }} channel={ranked} />);
+    expect(screen.getByText("업로드 주기")).toBeInTheDocument();
+    expect(screen.getByText("약 3.5일마다")).toBeInTheDocument();
+    expect(screen.queryByText("최근 업로드")).not.toBeInTheDocument();
+    expect(screen.queryByText(/수락 뒤에만 보이는 칸/)).not.toBeInTheDocument();
+  });
+
+  it("공개 스위치가 꺼져 있으면 업로드 주기 값이 있어도 수락 전으로 본다", () => {
+    const { site, channel } = load();
+    render(<ChannelView site={site} channel={{ ...channel, upload_interval_days: 2 }} />);
+    expect(screen.getByText("최근 업로드")).toBeInTheDocument();
+    expect(screen.queryByText("약 2일마다")).not.toBeInTheDocument();
+  });
+
+  it("구독자가 null 이면 「비공개」", () => {
+    const { site, channel } = load();
+    render(<ChannelView site={site} channel={{ ...channel, subscribers: null }} />);
+    expect(screen.getAllByText("비공개").length).toBeGreaterThan(0);
+  });
+
+  it("긴 영상이 70% 이상이면 「긴 영상 중심」", () => {
+    const { site, channel } = load();
+    render(<ChannelView site={site} channel={channel} />);
+    expect(screen.getByText("긴 영상 중심")).toBeInTheDocument();
+  });
+
+  it("증가량 · 성장 · 증감 글은 어떤 모드에서도 싣지 않는다", () => {
+    const { site, channel } = load();
+    const { container, unmount } = render(<ChannelView site={site} channel={channel} />);
+    expect(container.textContent).not.toMatch(/증가|성장|증감|growth|delta/i);
+    unmount();
+    render(<ChannelView site={{ ...site, ranking_public: true }} channel={{ ...channel, upload_interval_days: 4 }} />);
+    expect(document.body.textContent).not.toMatch(/증가|성장|증감|growth|delta/i);
+  });
+});
+
+describe("채널 상세 · 그래프 대체 표시", () => {
+  it("추이가 2일치보다 적으면 그래프 대신 쌓이는 중 안내", () => {
+    const { site, channel } = load();
+    const thin = { ...channel, series: [channel.series[0]] };
+    render(<ChannelView site={site} channel={thin} />);
+    expect(screen.getByText("매일 숫자가 쌓이는 중입니다 (1일치)")).toBeInTheDocument();
+  });
+
+  it("「표로 보기」를 누르면 표가 보인다(같은 숫자)", async () => {
+    const { site, channel } = load();
+    const { default: userEvent } = await import("@testing-library/user-event");
+    render(<ChannelView site={site} channel={channel} />);
+    const toggles = screen.getAllByRole("button", { name: "표로 보기" });
+    expect(toggles.length).toBe(2);
+    await userEvent.click(toggles[0]);
+    expect(screen.getByRole("button", { name: "표 접기" })).toBeInTheDocument();
+    expect(screen.getAllByRole("table")[0]).toBeInTheDocument();
+  });
+});

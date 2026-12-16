@@ -1,0 +1,231 @@
+{
+  "version": 1,
+  "fields": [
+    {
+      "key": "outdoor",
+      "label": "아웃도어"
+    },
+    {
+      "key": "fitness",
+      "label": "운동 · 건강"
+    },
+    {
+      "key": "food",
+      "label": "음식"
+    },
+    {
+      "key": "travel",
+      "label": "여행"
+    },
+    {
+      "key": "tech",
+      "label": "테크 · AI"
+    },
+    {
+      "key": "life",
+      "label": "일상 · 살림"
+    },
+    {
+      "key": "money",
+      "label": "돈 · 배움"
+    }
+  ],
+  "topics": [
+    {
+      "key": "hiking",
+      "label": "등산",
+      "field": "outdoor",
+      "bg": "/topic-bg/hiking.jpg",
+      "status": "active"
+    },
+    {
+      "key": "camping",
+      "label": "캠핑/차박",
+      "field": "outdoor",
+      "bg": "/topic-bg/camping.jpg",
+      "status": "planned"
+    },
+    {
+      "key": "running",
+      "label": "러닝/마라톤",
+      "field": "outdoor",
+      "bg": "/topic-bg/running.jpg",
+      "status": "planned"
+    },
+    {
+      "key": "cycling",
+      "label": "자전거",
+      "field": "outdoor",
+      "bg": "/topic-bg/cycling.jpg",
+      "status": "planned"
+    },
+    {
+      "key": "fishing",
+      "label": "낚시",
+      "field": "outdoor",
+      "bg": "/topic-bg/fishing.jpg",
+      "status": "planned"
+    },
+    {
+      "key": "home-workout",
+      "label": "헬스/홈트",
+      "field": "fitness",
+      "bg": "/topic-bg/home-workout.jpg",
+      "status": "planned"
+    },
+    {
+      "key": "pilates-yoga",
+      "label": "필라테스/요가",
+      "field": "fitness",
+      "bg": "/topic-bg/pilates-yoga.jpg",
+      "status": "planned"
+    },
+    {
+      "key": "golf",
+      "label": "골프",
+      "field": "fitness",
+      "bg": "/topic-bg/golf.jpg",
+      "status": "planned"
+    },
+    {
+      "key": "diet",
+      "label": "다이어트 식단",
+      "field": "fitness",
+      "bg": "/topic-bg/diet.jpg",
+      "status": "planned"
+    },
+    {
+      "key": "homecook",
+      "label": "집밥 레시피",
+      "field": "food",
+      "bg": "/topic-bg/homecook.jpg",
+      "status": "planned"
+    },
+    {
+      "key": "restaurants",
+      "label": "맛집 탐방",
+      "field": "food",
+      "bg": "/topic-bg/restaurants.jpg",
+      "status": "planned"
+    },
+    {
+      "key": "baking",
+      "label": "베이킹/디저트",
+      "field": "food",
+      "bg": "/topic-bg/baking.jpg",
+      "status": "planned"
+    },
+    {
+      "key": "drinks",
+      "label": "혼술/안주",
+      "field": "food",
+      "bg": "/topic-bg/drinks.jpg",
+      "status": "planned"
+    },
+    {
+      "key": "travel-korea",
+      "label": "국내 여행",
+      "field": "travel",
+      "bg": "/topic-bg/travel-korea.jpg",
+      "status": "planned"
+    },
+    {
+      "key": "travel-japan",
+      "label": "일본 여행",
+      "field": "travel",
+      "bg": "/topic-bg/travel-japan.jpg",
+      "status": "planned"
+    },
+    {
+      "key": "travel-sea",
+      "label": "동남아 여행",
+      "field": "travel",
+      "bg": "/topic-bg/travel-sea.jpg",
+      "status": "planned"
+    },
+    {
+      "key": "travel-europe",
+      "label": "유럽/장기 여행",
+      "field": "travel",
+      "bg": "/topic-bg/travel-europe.jpg",
+      "status": "planned"
+    },
+    {
+      "key": "month-living",
+      "label": "한 달 살기",
+      "field": "travel",
+      "bg": "/topic-bg/month-living.jpg",
+      "status": "planned"
+    },
+    {
+      "key": "vibecoding",
+      "label": "바이브코딩",
+      "field": "tech",
+      "bg": "/topic-bg/vibecoding.jpg",
+      "status": "planned"
+    },
+    {
+      "key": "ai-tools",
+      "label": "AI 도구 활용",
+      "field": "tech",
+      "bg": "/topic-bg/ai-tools.jpg",
+      "status": "planned"
+    },
+    {
+      "key": "gadgets",
+      "label": "스마트 기기 리뷰",
+      "field": "tech",
+      "bg": "/topic-bg/gadgets.jpg",
+      "status": "planned"
+    },
+    {
+      "key": "dev-life",
+      "label": "개발자 일상",
+      "field": "tech",
+      "bg": "/topic-bg/dev-life.jpg",
+      "status": "planned"
+    },
+    {
+      "key": "office-vlog",
+      "label": "직장인 브이로그",
+      "field": "life",
+      "bg": "/topic-bg/office-vlog.jpg",
+      "status": "planned"
+    },
+    {
+      "key": "solo-living",
+      "label": "자취/1인 가구",
+      "field": "life",
+      "bg": "/topic-bg/solo-living.jpg",
+      "status": "planned"
+    },
+    {
+      "key": "rural-life",
+      "label": "귀촌/시골살이",
+      "field": "life",
+      "bg": "/topic-bg/rural-life.jpg",
+      "status": "planned"
+    },
+    {
+      "key": "interior",
+      "label": "인테리어/정리",
+      "field": "life",
+      "bg": "/topic-bg/interior.jpg",
+      "status": "planned"
+    },
+    {
+      "key": "money",
+      "label": "재테크/절약",
+      "field": "money",
+      "bg": "/topic-bg/money.jpg",
+      "status": "planned"
+    },
+    {
+      "key": "senior-life",
+      "label": "은퇴/시니어 라이프",
+      "field": "money",
+      "bg": "/topic-bg/senior-life.jpg",
+      "status": "planned"
+    }
+  ]
+}

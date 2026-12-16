@@ -1,0 +1,17 @@
+venv/
+__pycache__/
+*.pyc
+.env
+.env.*
+!.env.example
+node_modules/
+web/.next/
+web/out/
+logs/
+.DS_Store
+.verify/
+
+# 채널 레이더 웹(web/): 빌드 때 복사하는 자료 · 타입 캐시 · 자동 생성 env 파일
+web/data/
+web/next-env.d.ts
+web/tsconfig.tsbuildinfo

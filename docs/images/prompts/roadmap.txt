@@ -1,0 +1,7 @@
+A horizontal roadmap with ten milestone nodes on a single line, grouped into three colored bands.
+Band 1 (sky blue), title "Video first": nodes "M0 Measure", "M1 Candidates + Metrics", "M2 Attribute Review", "M3 Episode JSON + Script", "M4 Card Design + Pilot Episode".
+After M4 draw a diamond checkpoint labeled "User review: channel + cadence".
+Band 2 (violet), title "Site from the same data": nodes "M5 Topic Radar", "M6 Site Design", "M7 Site Build".
+Band 3 (green), title "Enrich + ship": nodes "M8 Summaries + Weekly Report", "M9 Request Form + Schedule + Deploy".
+Under M1 a thin dashed line running to M8 labeled "daily snapshots accumulate".
+Style: professional engineering-documentation diagram, flat vector look, light background #f7f9fc, dark navy text #0b1b33, thin 2px lines, accent colors sky blue #2f80ed, violet #6a3df0, amber #f2a03d, green #27ae60. Sans-serif labels, crisp and legible, generous spacing, 16:9 landscape, 1920x1080. No mascots, no cartoon characters, no people, no faces, no logos, no brand marks, no decorative 3D, no gradients-heavy art. All text must be exactly the English labels listed, spelled exactly, no extra text, no Korean.

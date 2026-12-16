@@ -1,0 +1,9 @@
+A wireframe of one video frame (16:9) for a ranking video, drawn as a clean UI layout schematic with labeled regions and thin callout lines. Regions:
+- Top-left small badge: "Rank + Channel name"
+- Top-right horizontal strip of ten small circles, the first three filled, the remaining seven showing a question mark: label "Progress strip (10 to 1)"
+- Left large rectangle (about 60% width), filled with a neutral gray placeholder with a play-triangle icon: label "Channel clip (short, credited)"
+- Right column card (about 35% width) containing stacked rows labeled exactly: "Feature tags x3", "Subscribers", "Avg views (last 10)", "Total views", "Videos (long / shorts)", "Top video", "First video / Latest upload"
+  The row "Avg views (last 10)" is highlighted with an amber outline and a small note "ranking metric".
+- Bottom full-width bar: label "Subtitle line"
+Under the frame, a thin timeline bar divided into 12 segments labeled "Intro", "10", "9", "8", "7", "6", "5", "4", "3", "2", "1", "Outro" with a note "about 60 s per channel".
+Style: professional engineering-documentation diagram, flat vector look, light background #f7f9fc, dark navy text #0b1b33, thin 2px lines, accent colors sky blue #2f80ed, violet #6a3df0, amber #f2a03d, green #27ae60. Sans-serif labels, crisp and legible, generous spacing, 16:9 landscape, 1920x1080. No mascots, no cartoon characters, no people, no faces, no logos, no brand marks, no decorative 3D, no gradients-heavy art. All text must be exactly the English labels listed, spelled exactly, no extra text, no Korean.

@@ -1,0 +1,13 @@
+A left-to-right data pipeline diagram with six stages as rounded boxes connected by arrows, then a fork into two outputs.
+Stage boxes in order, each with a title and one small subtitle line:
+1. "Topic Radar" — subtitle "Google Trends + Naver trend"
+2. "Discovery" — subtitle "ego lite: YouTube search"
+3. "Channel Metrics" — subtitle "YouTube Data API"
+4. "Attribute Review" — subtitle "self-stated / AI guess + human check"
+5. "Episode JSON" — subtitle "ranking + card data" (draw this box larger, violet outline, it is the shared contract)
+From "Episode JSON" two arrows fork to the right:
+- upper output box "TOP10 Video" — subtitle "script, voice, cards, clips"
+- lower output box "Evidence Site" — subtitle "ranking page, filters"
+Below stage 3 draw a small side box "Daily Snapshots" with a dashed arrow from "Channel Metrics".
+Above stage 1 a small label "User picks the topic".
+Style: professional engineering-documentation diagram, flat vector look, light background #f7f9fc, dark navy text #0b1b33, thin 2px lines, accent colors sky blue #2f80ed, violet #6a3df0, amber #f2a03d, green #27ae60. Sans-serif labels, crisp and legible, generous spacing, 16:9 landscape, 1920x1080. No mascots, no cartoon characters, no people, no faces, no logos, no brand marks, no decorative 3D, no gradients-heavy art. All text must be exactly the English labels listed, spelled exactly, no extra text, no Korean.
