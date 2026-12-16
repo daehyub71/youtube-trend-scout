@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from pipeline.attributes import find_self_tags, load_rules
-from pipeline.snapshot import ranking_table
+from pipeline.snapshot import ranking_kwargs, ranking_table
 from pipeline.store import Store
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -43,7 +43,7 @@ def episode_status(store: Store, channel_id: str, episode: dict[str, Any]) -> tu
 
     Returns:
         (상태, 이유). 상태는 "target" · "skip" · "unconfirmed", 이유는
-        "operator" · "inactive" · "self_tag" · "no_evidence".
+        "operator" · "inactive" · "self_tag" · "no_evidence" · "auto".
     """
     decided = store.get_eligibility(channel_id, str(episode.get("key", "")))
     if decided is not None:
@@ -62,15 +62,17 @@ def episode_status(store: Store, channel_id: str, episode: dict[str, Any]) -> tu
         ):
             return "skip", "inactive"
 
-    conditions: dict[str, str] = episode.get("conditions", {})
-    if conditions:
-        auto = store.self_tags(channel_id)
-        matched = all(
-            any(t["attr"] == attr and t["value"] == value for t in auto)
-            for attr, value in conditions.items()
-        )
-        if matched:
-            return "target", "self_tag"
+    conditions: dict[str, str] = episode.get("conditions") or {}
+    if not conditions:
+        # 조건이 없는 편(주제 규칙만 적용)은 자동 대상이다. 사람 속성 확인은 하지 않는다.
+        return "target", "auto"
+    auto = store.self_tags(channel_id)
+    matched = all(
+        any(t["attr"] == attr and t["value"] == value for t in auto)
+        for attr, value in conditions.items()
+    )
+    if matched:
+        return "target", "self_tag"
     return "unconfirmed", "no_evidence"
 
 
@@ -96,13 +98,7 @@ def review_queue(
     """
     episode = dict(episodes[episode_key], key=episode_key)
     topic_cfg = topics[str(episode["topic"])]
-    table = ranking_table(
-        str(episode["topic"]),
-        store,
-        keywords=topic_cfg.get("keywords"),
-        min_fit=float(topic_cfg.get("min_fit", 0.0)),
-        suffix_keywords=topic_cfg.get("suffix_keywords"),
-    )
+    table = ranking_table(str(episode["topic"]), store, **ranking_kwargs(topic_cfg))
     rows: list[dict[str, Any]] = []
     for r in table:
         cid = str(r["channel_id"])
@@ -217,7 +213,25 @@ def main(argv: list[str] | None = None) -> int:
     p_refresh.add_argument("--topic", required=True)
     p_list = sub.add_parser("list", help="편의 확인 표 보기")
     p_list.add_argument("--episode", required=True)
+    p_excl = sub.add_parser("exclude-topic", help="이 주제 아님 표시")
+    p_excl.add_argument("--topic", required=True)
+    p_excl.add_argument("--channel", required=True)
+    p_excl.add_argument("--reason", required=True)
+    p_incl = sub.add_parser("include-topic", help="이 주제 아님 표시 해제")
+    p_incl.add_argument("--topic", required=True)
+    p_incl.add_argument("--channel", required=True)
     args = parser.parse_args(argv)
+
+    if args.command in ("exclude-topic", "include-topic"):
+        now = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+        with Store() as store:
+            if args.command == "exclude-topic":
+                store.exclude_from_topic(args.channel, args.topic, args.reason, now)
+                print(f"{args.channel} 주제 제외 표시 ({args.topic})")
+            else:
+                store.include_in_topic(args.channel, args.topic)
+                print(f"{args.channel} 주제 제외 표시 해제 ({args.topic})")
+        return 0
 
     if args.command == "refresh":
         rules = load_rules(PROJECT_ROOT / "config" / "attributes.json")

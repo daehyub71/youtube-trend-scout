@@ -8,11 +8,12 @@ from __future__ import annotations
 
 import itertools
 import re
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from pipeline.models import ChannelMetrics, ChannelStats, VideoStats
 
 SHORT_MAX_SEC = 180
+SEOUL_OFFSET_HOURS = 9
 
 
 def _is_regular_type(video: VideoStats, long_ids: list[str] | None) -> bool:
@@ -111,41 +112,122 @@ def compute_metrics(
 
 
 _TOKEN_SPLIT = re.compile(r"[^0-9a-z가-힣]+")
+_SUFFIX_MIN_LEN = 2
 
 
-def _suffix_hit(lowered_title: str, suffixes: list[str]) -> bool:
-    """길이 3 이상 토큰이 접미 낱말로 끝나는지 본다(부산 · 재산 같은 짧은 토큰은 제외)."""
+def _suffix_hit(lowered_title: str, suffixes: list[str], exclude: set[str]) -> bool:
+    """길이 2 이상 토큰이 접미 낱말로 끝나는지 본다. 제외 목록의 토큰(부산 · 재산 등)은 뺀다."""
     if not suffixes:
         return False
     return any(
-        len(token) >= 3 and any(token.endswith(s) for s in suffixes)
+        len(token) >= _SUFFIX_MIN_LEN
+        and token not in exclude
+        and any(token.endswith(s) for s in suffixes)
         for token in _TOKEN_SPLIT.split(lowered_title)
     )
 
 
-def topic_fit(titles: list[str], keywords: list[str], suffix_keywords: list[str] | None = None) -> float:
-    """제목 중 적합한 것의 비율(대소문자 무시, 소수 2자리).
+def title_matches(
+    title: str,
+    keywords: list[str],
+    suffix_keywords: list[str] | None = None,
+    suffix_exclude: list[str] | None = None,
+) -> bool:
+    """제목 하나가 주제에 맞는지 본다(대소문자 무시).
 
     keywords 는 부분 문자열로, suffix_keywords 는 토큰이 그 낱말로 끝날 때만 맞는다.
+    suffix_exclude 에 든 토큰(부산 · 재산 등)은 접미 낱말로 끝나도 맞지 않는다.
+
+    Args:
+        title: 영상 제목.
+        keywords: 부분 문자열 키워드.
+        suffix_keywords: 토큰 접미 키워드(예: "산" → "설악산").
+        suffix_exclude: 접미 판정에서 뺄 토큰 목록.
+
+    Returns:
+        맞으면 True.
+    """
+    low = title.lower()
+    lowered = [k.lower() for k in keywords if k]
+    suffixes = [s.lower() for s in (suffix_keywords or []) if s]
+    exclude = {e.lower() for e in (suffix_exclude or []) if e}
+    return any(k in low for k in lowered) or _suffix_hit(low, suffixes, exclude)
+
+
+def topic_fit(
+    titles: list[str],
+    keywords: list[str],
+    suffix_keywords: list[str] | None = None,
+    suffix_exclude: list[str] | None = None,
+) -> float:
+    """제목 중 적합한 것의 비율(소수 2자리). 규칙은 title_matches 와 같다.
 
     Args:
         titles: 영상 제목 목록.
         keywords: 부분 문자열 키워드.
         suffix_keywords: 토큰 접미 키워드(예: "산" → "설악산").
+        suffix_exclude: 접미 판정에서 뺄 토큰 목록.
 
     Returns:
         적합 제목 수 ÷ 전체 제목 수. 제목이 없으면 0.0.
     """
     if not titles:
         return 0.0
-    lowered = [k.lower() for k in keywords if k]
-    suffixes = [s.lower() for s in (suffix_keywords or []) if s]
-    hits = 0
-    for title in titles:
-        low = title.lower()
-        if any(k in low for k in lowered) or _suffix_hit(low, suffixes):
-            hits += 1
+    hits = sum(1 for t in titles if title_matches(t, keywords, suffix_keywords, suffix_exclude))
     return round(hits / len(titles), 2)
+
+
+def year_start_utc(now_iso: str) -> str:
+    """now 가 속한 서울 연도의 1월 1일 00:00(KST)을 UTC ISO 8601 문자열로 돌려준다.
+
+    서울은 UTC+9 고정이라 전날 15:00 UTC 다. 예: 2026-12-16 → "2025-12-31T15:00:00Z".
+
+    Args:
+        now_iso: 기준 시각 ISO 8601(끝 Z 허용).
+
+    Returns:
+        "YYYY-12-31T15:00:00Z" 형식 문자열.
+    """
+    seoul = _parse_iso(now_iso) + timedelta(hours=SEOUL_OFFSET_HOURS)
+    start_utc = datetime(seoul.year, 1, 1) - timedelta(hours=SEOUL_OFFSET_HOURS)
+    return start_utc.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def topic_long_count(
+    videos: list[VideoStats],
+    long_ids: list[str] | None,
+    keywords: list[str],
+    suffix_keywords: list[str] | None,
+    suffix_exclude: list[str] | None,
+    compete_keywords: list[str] | None,
+    since_utc: str,
+) -> int:
+    """since_utc 이후 게시된 긴 일반 영상 중 주제에 맞고 경쟁 주제가 없는 영상 수.
+
+    Args:
+        videos: 받은 영상 목록.
+        long_ids: 긴 영상 재생목록 id. None 이면 길이 기준.
+        keywords: 주제 키워드.
+        suffix_keywords: 토큰 접미 키워드.
+        suffix_exclude: 접미 판정 제외 토큰.
+        compete_keywords: 경쟁 주제 키워드(제목에 들면 뺀다, 부분 문자열).
+        since_utc: 이 시각(UTC ISO 8601) 이후 게시만 센다.
+
+    Returns:
+        해당 영상 수.
+    """
+    since = _parse_iso(since_utc)
+    compete = [c.lower() for c in (compete_keywords or []) if c]
+    count = 0
+    for v in videos:
+        if _parse_iso(v.published_at) < since or not _is_regular(v, long_ids):
+            continue
+        low = v.title.lower()
+        if any(c in low for c in compete):
+            continue
+        if title_matches(v.title, keywords, suffix_keywords, suffix_exclude):
+            count += 1
+    return count
 
 
 def rank(metrics: list[ChannelMetrics]) -> list[ChannelMetrics]:

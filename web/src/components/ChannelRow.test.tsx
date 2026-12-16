@@ -10,7 +10,7 @@ import { ChannelRow } from "./ChannelRow";
 const FIXTURES = path.resolve(process.cwd(), "fixtures");
 
 describe("ChannelRow", () => {
-  const before = getEpisode("hiking-female", FIXTURES).channels[0];
+  const before = getEpisode("hiking-longform", FIXTURES).channels[0];
 
   it("수락 전에는 순위 · 최근 10편 평균 글을 그리지 않는다", () => {
     render(
@@ -24,7 +24,7 @@ describe("ChannelRow", () => {
   });
 
   it("수락 뒤 복사본에는 순위 · 최근 10편 평균을 그린다", () => {
-    const ranked = rankedEpisode(getEpisode("hiking-female", FIXTURES)).channels[0];
+    const ranked = rankedEpisode(getEpisode("hiking-longform", FIXTURES)).channels[0];
     render(
       <ul>
         <ChannelRow channel={ranked} />

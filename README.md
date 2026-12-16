@@ -2,7 +2,7 @@
 
 [한국어](README_KO.md)
 
-Find **rising YouTube channels by topic and creator conditions** — for example *"rising women hiking YouTubers"* — and turn the same data into **"TOP10" ranking videos** and an **evidence website**.
+Find **rising YouTube channels by topic and creator conditions** — for example *"rising hiking YouTubers who mostly post long videos"* — and turn the same data into **"TOP10" ranking videos** and an **evidence website**.
 
 > Status: M1–M4 done, M5 (website) in progress. The site currently runs in **"before acceptance" mode**: rankings, averages and other derived metrics are hidden until the YouTube API Services *derived metrics* policy request is accepted.
 

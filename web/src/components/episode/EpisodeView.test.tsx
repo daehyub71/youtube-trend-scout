@@ -13,7 +13,7 @@ const FIXTURES = path.resolve(process.cwd(), "fixtures");
 function rankedSetup(): { site: SiteIndex; episode: EpisodeFile } {
   return {
     site: { ...getSite(FIXTURES), ranking_public: true },
-    episode: rankedEpisode(getEpisode("hiking-female", FIXTURES)),
+    episode: rankedEpisode(getEpisode("hiking-longform", FIXTURES)),
   };
 }
 
@@ -26,7 +26,7 @@ function bareNumerals(container: HTMLElement): string[] {
 
 describe("편 페이지 · 수락 전 모드", () => {
   const site = getSite(FIXTURES);
-  const episode = getEpisode("hiking-female", FIXTURES);
+  const episode = getEpisode("hiking-longform", FIXTURES);
 
   it("순위 칸 숫자가 없고 「순위 공개 준비 중」 표식 · 안내 띠가 보인다", () => {
     const { container } = render(<EpisodeView site={site} episode={episode} />);

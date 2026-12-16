@@ -88,7 +88,7 @@ function channelFile(i: number): Record<string, unknown> {
     ...base,
     description: "예시 채널 소개입니다. 실제 채널이 아닙니다.",
     topics: ["hiking"],
-    episodes: i < 10 ? [{ key: "hiking-female", title: "요즘 뜨는 여자 등산 유튜버 TOP10" }] : [],
+    episodes: i < 10 ? [{ key: "hiking-longform", title: "요즘 뜨는 등산 유튜버 TOP10 · 긴 영상 중심" }] : [],
     series,
     recent_videos: recent,
     popular_videos: popular,
@@ -113,8 +113,8 @@ async function main(): Promise<void> {
   }));
   const episodes = [
     {
-      key: "hiking-female",
-      title: "요즘 뜨는 여자 등산 유튜버 TOP10",
+      key: "hiking-longform",
+      title: "요즘 뜨는 등산 유튜버 TOP10 · 긴 영상 중심",
       topic: "hiking",
       asof: ASOF,
       channel_count: 10,
@@ -140,16 +140,16 @@ async function main(): Promise<void> {
     asof: ASOF,
     channels: summaries,
   });
-  await writeJson(path.join(FIXTURE_DIR, "episodes", "hiking-female.json"), {
+  await writeJson(path.join(FIXTURE_DIR, "episodes", "hiking-longform.json"), {
     schema: SCHEMA,
-    key: "hiking-female",
-    title: "요즘 뜨는 여자 등산 유튜버 TOP10",
+    key: "hiking-longform",
+    title: "요즘 뜨는 등산 유튜버 TOP10 · 긴 영상 중심",
     topic: "hiking",
     asof: ASOF,
     criteria: {
       metric: "최근 일반 영상 10편 평균 조회수",
       exclude: "쇼츠 위주 채널 · 광고성 채널",
-      target: "여자 등산 채널(본인 표현 기준)",
+      target: "올해 올린 긴 영상 중 등산 영상 10편 이상 · 최근 90일 안에 일반 영상 공개",
     },
     channels: summaries.slice(0, 10),
     reserve: summaries.slice(10),

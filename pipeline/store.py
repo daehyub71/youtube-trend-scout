@@ -90,6 +90,13 @@ CREATE TABLE IF NOT EXISTS eligibility (
     decided_at TEXT NOT NULL,
     PRIMARY KEY (channel_id, episode_key)
 );
+CREATE TABLE IF NOT EXISTS topic_exclusions (
+    channel_id TEXT NOT NULL,
+    topic TEXT NOT NULL,
+    reason TEXT NOT NULL,
+    decided_at TEXT NOT NULL,
+    PRIMARY KEY (channel_id, topic)
+);
 """
 
 _TAG_STATUSES = ("auto", "rejected")
@@ -659,6 +666,51 @@ class Store:
             "note": str(row[1]),
             "decided_at": str(row[2]),
         }
+
+    def exclude_from_topic(self, channel_id: str, topic: str, reason: str, now: str) -> None:
+        """운영자가 채널을 이 주제에서 뺀다("이 주제 아님"). 같은 채널·주제면 덮어쓴다.
+
+        Args:
+            channel_id: 채널 ID.
+            topic: 주제 이름(config/topics.json 키).
+            reason: 제외 사유(운영자 메모).
+            now: 결정 시각 ISO 8601.
+        """
+        self._conn.execute(
+            "INSERT OR REPLACE INTO topic_exclusions (channel_id, topic, reason, decided_at) "
+            "VALUES (?, ?, ?, ?)",
+            (channel_id, topic, reason, now),
+        )
+        self._conn.commit()
+
+    def include_in_topic(self, channel_id: str, topic: str) -> None:
+        """이 주제 제외 표시를 지운다.
+
+        Args:
+            channel_id: 채널 ID.
+            topic: 주제 이름.
+        """
+        self._conn.execute(
+            "DELETE FROM topic_exclusions WHERE channel_id = ? AND topic = ?",
+            (channel_id, topic),
+        )
+        self._conn.commit()
+
+    def is_topic_excluded(self, channel_id: str, topic: str) -> bool:
+        """채널이 이 주제에서 제외됐는지 돌려준다.
+
+        Args:
+            channel_id: 채널 ID.
+            topic: 주제 이름.
+
+        Returns:
+            제외됐으면 True.
+        """
+        row = self._conn.execute(
+            "SELECT 1 FROM topic_exclusions WHERE channel_id = ? AND topic = ?",
+            (channel_id, topic),
+        ).fetchone()
+        return row is not None
 
     def purge_older_than(self, cutoff: str) -> dict[str, int]:
         """cutoff 보다 이전(taken_at < cutoff) 의 API 스냅샷을 지운다.

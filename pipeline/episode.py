@@ -17,7 +17,7 @@ from pipeline.api.quota import QuotaExceeded, load_budget, save_budget
 from pipeline.api.youtube import YouTubeApiError, YouTubeClient, long_playlist_id
 from pipeline.ego.textnum import strip_contacts
 from pipeline.env import load_env
-from pipeline.metrics import close_calls, compute_metrics, rank
+from pipeline.metrics import close_calls, compute_metrics, rank, topic_long_count, year_start_utc
 from pipeline.models import ChannelMetrics, ChannelStats, VideoStats
 from pipeline.paths import cache_dir
 from pipeline.publish_check import check_public, public_tags
@@ -188,6 +188,10 @@ def build_episode(
     shown: list[ChannelMetrics] = []
     details: list[tuple[list[VideoStats], list[str] | None, bool]] = []
     truncated: list[str] = []
+    min_long = cfg.get("min_topic_long_videos")
+    since_utc = year_start_utc(now)
+    topic_cfg = topics[str(cfg["topic"])] if min_long is not None else {}
+    below_min = 0
     for metrics in ranked:
         if len(shown) >= wanted:
             break
@@ -196,6 +200,20 @@ def build_episode(
         except YouTubeApiError:
             failed.append(metrics.channel_id)
             continue
+        if min_long is not None:
+            # 올해 긴 주제 영상 수가 기준보다 적으면 편에서 뺀다(공개 자료에는 수를 싣지 않는다).
+            count = topic_long_count(
+                videos,
+                long_ids,
+                keywords=topic_cfg.get("keywords") or [],
+                suffix_keywords=topic_cfg.get("suffix_keywords"),
+                suffix_exclude=topic_cfg.get("suffix_exclude"),
+                compete_keywords=topic_cfg.get("compete_keywords"),
+                since_utc=since_utc,
+            )
+            if count < int(min_long):
+                below_min += 1
+                continue
         if capped:
             truncated.append(metrics.channel_id)
         shown.append(metrics)
@@ -252,6 +270,7 @@ def build_episode(
         "asof": now,
         "failed": failed,
         "truncated": truncated,
+        "below_topic_min": below_min,
         "channels": [c for _, c in rows[:top_n]],
         "reserve": [c for _, c in rows[top_n:]],
     }
@@ -396,6 +415,9 @@ def main(argv: list[str] | None = None) -> int:
         json.dumps(ctx, ensure_ascii=False, indent=1), encoding="utf-8"
     )
     _print_table(ep)
+    below = int(ctx.get("below_topic_min", 0))
+    if below:
+        print(f"조건 미달 {below}개")
     print(f"쓴 유닛 {used} · 저장 {out_dir}")
     return 0
 

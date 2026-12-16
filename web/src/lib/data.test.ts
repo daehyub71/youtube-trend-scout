@@ -13,7 +13,7 @@ describe("데이터 로더 (fixtures)", () => {
     expect(site.schema).toBe("site/1");
     expect(site.ranking_public).toBe(false);
     expect(site.topics).toHaveLength(28);
-    expect(site.episodes.map((e) => e.key)).toEqual(["hiking-female"]);
+    expect(site.episodes.map((e) => e.key)).toEqual(["hiking-longform"]);
   });
 
   it("주제 파일: 등산 채널 12곳", () => {
@@ -23,7 +23,7 @@ describe("데이터 로더 (fixtures)", () => {
   });
 
   it("편 파일: TOP10 본편 10곳과 예비 2곳", () => {
-    const episode = getEpisode("hiking-female", FIXTURES);
+    const episode = getEpisode("hiking-longform", FIXTURES);
     expect(episode.channels).toHaveLength(10);
     expect(episode.reserve).toHaveLength(2);
   });
@@ -38,7 +38,7 @@ describe("데이터 로더 (fixtures)", () => {
 
   it("목록 함수: 활성 주제 · 편 · 채널 id", () => {
     expect(listTopicKeys(FIXTURES)).toEqual(["hiking"]);
-    expect(listEpisodeKeys(FIXTURES)).toEqual(["hiking-female"]);
+    expect(listEpisodeKeys(FIXTURES)).toEqual(["hiking-longform"]);
     expect(listChannelIds(FIXTURES)).toHaveLength(12);
   });
 

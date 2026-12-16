@@ -26,7 +26,7 @@ from pipeline.publish_check import check_site, public_tags
 from pipeline.schema import Episode, EpisodeChannel
 from pipeline.schema_io import episode_from_dict
 from pipeline.site_schema import SITE_SCHEMA
-from pipeline.snapshot import ranking_table
+from pipeline.snapshot import ranking_kwargs, ranking_table
 from pipeline.store import Store
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -144,13 +144,7 @@ def _topic_channels(
     store: Store, topic: str, cfg: dict[str, Any], ranking_public: bool
 ) -> list[dict[str, Any]]:
     """주제의 공개 채널 줄(차단 · 제외 빼고, 순위 순서)."""
-    rows = ranking_table(
-        topic,
-        store,
-        keywords=cfg.get("keywords"),
-        min_fit=float(cfg.get("min_fit", 0.0)),
-        suffix_keywords=cfg.get("suffix_keywords"),
-    )
+    rows = ranking_table(topic, store, **ranking_kwargs(cfg))
     kept = [r for r in rows if r["dropped"] is None and not store.is_blocked(str(r["channel_id"]))]
     metrics = [m for m in (store.latest_metrics(str(r["channel_id"])) for r in kept) if m is not None]
     partners = _partner_map(metrics)
@@ -342,7 +336,7 @@ def build_site(
             "criteria": {
                 "metric": CRITERIA_METRIC,
                 "exclude": CRITERIA_EXCLUDE,
-                "target": CRITERIA_TARGET,
+                "target": str(cfg.get("conditions_text") or CRITERIA_TARGET),
             },
             "channels": meta["top"],
             "reserve": meta["reserve"],

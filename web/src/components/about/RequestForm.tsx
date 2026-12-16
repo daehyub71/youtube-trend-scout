@@ -59,7 +59,7 @@ export function RequestForm({ endpoint }: { endpoint: string | undefined }) {
         {mode === "topic" ? (
           <>
             <p className="font-bold text-ink">보고 싶은 주제가 있나요?</p>
-            <Field id="req-topic" name="topic" label="주제" required maxLength={MAX.topic} placeholder="예: 여자 등산" />
+            <Field id="req-topic" name="topic" label="주제" required maxLength={MAX.topic} placeholder="예: 긴 영상 등산" />
             <Field id="req-conditions" name="conditions" label="조건 (선택)" maxLength={MAX.conditions} placeholder="예: 구독자 1만 미만, 40대" />
             <TextArea id="req-message" name="message" label="더 하고 싶은 말 (선택)" maxLength={MAX.message} placeholder="연락처는 적지 말아 주세요" />
           </>

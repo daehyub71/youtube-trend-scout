@@ -16,6 +16,7 @@ from typing import Any
 
 import pytest
 
+from pipeline import review_server
 from pipeline.attributes import SelfTag
 from pipeline.models import ChannelMetrics, ChannelStats, VideoStats
 from pipeline.review_server import make_server
@@ -24,7 +25,7 @@ from pipeline.store import Store
 CH_A = "UCfakeAAAAAAAAAAAAAAAAAA"
 ASOF = "2026-12-10T00:00:00Z"
 NOW = "2026-12-10T01:00:00Z"
-EPISODE_KEY = "hiking-female"
+EPISODE_KEY = "hiking-longform"
 HEADERS_OK = {"Content-Type": "application/json", "X-YTS-Review": "1"}
 
 
@@ -62,9 +63,27 @@ def store_path(tmp_path: pathlib.Path) -> pathlib.Path:
     return path
 
 
+FIXTURE_EPISODES = {
+    EPISODE_KEY: {
+        "topic": "hiking",
+        "title": "가짜 편",
+        "conditions": {"gender": "female"},
+        "conditions_text": "가짜 조건",
+        "active_days": 90,
+    }
+}
+
+
 @pytest.fixture
-def server(store_path: pathlib.Path) -> Iterator[ThreadingHTTPServer]:
-    """포트 0 으로 띄운 확인 화면 서버. 끝나면 닫는다."""
+def server(store_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[ThreadingHTTPServer]:
+    """포트 0 으로 띄운 확인 화면 서버. 끝나면 닫는다. 편 설정은 성별 조건이 있는 가짜 편을 쓴다."""
+    real_read = review_server._read_config
+
+    def fake_read(name: str) -> dict[str, Any]:
+        """episodes.json 만 가짜 편으로 바꾼다."""
+        return FIXTURE_EPISODES if name == "episodes.json" else real_read(name)
+
+    monkeypatch.setattr(review_server, "_read_config", fake_read)
     srv = make_server(store_path, port=0)
     thread = threading.Thread(target=srv.serve_forever, daemon=True)
     thread.start()

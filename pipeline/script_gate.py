@@ -113,7 +113,7 @@ def _remove_own_name(text: str, ch: EpisodeChannel) -> str:
 
 
 def _other_names(ch: EpisodeChannel, others: Sequence[EpisodeChannel]) -> set[str]:
-    """다른 채널 이름 변형 집합: 공백 뺀 이름 · 라틴 꼬리(소문자) · 3글자 이상 토막."""
+    """다른 채널 이름 변형 집합: 공백 뺀 이름 · 라틴 꼬리(소문자) · 토막(한국어 4글자 · 라틴 3글자 이상)."""
     names: set[str] = set()
     for other in others:
         if other.channel_id == ch.channel_id:
@@ -122,7 +122,9 @@ def _other_names(ch: EpisodeChannel, others: Sequence[EpisodeChannel]) -> set[st
         if len(display) >= 2:
             names.add(display)
         for token in TOKEN_RE.findall(other.title):
-            if len(token) >= 3:
+            # 한국어 3글자 토막(「산으로」 · 「건강한」)은 흔한 낱말과 겹쳐 4글자 이상만, 라틴 · 숫자는 3글자 이상
+            min_len = 4 if re.search(r"[가-힣]", token) else 3
+            if len(token) >= min_len:
                 names.add(token.lower())
     return names
 

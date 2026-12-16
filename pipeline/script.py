@@ -27,7 +27,8 @@ def display_name(title: str) -> str:
     Returns:
         낭독에 쓸 이름.
     """
-    text = title.strip()
+    # 끝의 마침표는 낭독 이름에서 뗀다(「…입니다.입니다」 방지)
+    text = title.strip().rstrip(".")
     if not _HANGUL_RE.search(text):
         return text
     return _LATIN_TAIL_RE.sub("", text).strip()

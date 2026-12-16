@@ -148,18 +148,39 @@ def run(
     return summary
 
 
+def ranking_kwargs(cfg: dict[str, Any]) -> dict[str, Any]:
+    """주제 설정(topics.json 항목)을 ranking_table 인자로 바꾼다.
+
+    Args:
+        cfg: 주제 설정 사전.
+
+    Returns:
+        keywords · min_fit · suffix_keywords · suffix_exclude · compete_keywords 사전.
+    """
+    return {
+        "keywords": cfg.get("keywords"),
+        "min_fit": float(cfg.get("min_fit", 0.0)),
+        "suffix_keywords": cfg.get("suffix_keywords"),
+        "suffix_exclude": cfg.get("suffix_exclude"),
+        "compete_keywords": cfg.get("compete_keywords"),
+    }
+
+
 def ranking_table(
     topic: str,
     store: Store,
     keywords: list[str] | None = None,
     min_fit: float = 0.0,
     suffix_keywords: list[str] | None = None,
+    suffix_exclude: list[str] | None = None,
+    compete_keywords: list[str] | None = None,
 ) -> list[dict[str, Any]]:
     """주제 채널의 최근 지표를 순위표로 만든다.
 
-    제외 규칙: 가장 최근 날짜(앞 10자)와 다른 날짜의 지표는 "stale", 적합도(fit)가 min_fit
-    미만이면 "low_fit". 제외된 채널은 rank None 으로 목록 끝에 붙는다. 순위 번호와
-    close_call 은 남은 채널끼리만 계산한다.
+    제외 규칙(확인 순서): 가장 최근 날짜(앞 10자)와 다른 날짜의 지표는 "stale",
+    운영자가 주제 제외로 표시한 채널은 "operator_excluded", 적합도(fit)가 min_fit 미만이면
+    "low_fit", 경쟁 주제 적합도(compete fit)가 주제 적합도 이상이고 0보다 크면 "other_topic".
+    제외된 채널은 rank None 으로 목록 끝에 붙는다. 순위 번호와 close_call 은 남은 채널끼리만 계산한다.
 
     Args:
         topic: 주제 이름.
@@ -167,30 +188,38 @@ def ranking_table(
         keywords: 주제 키워드. 둘 다 None 이면 적합도 1.0.
         min_fit: 이 값 미만이면 뺀다.
         suffix_keywords: 토큰 접미 키워드.
+        suffix_exclude: 접미 판정에서 뺄 토큰.
+        compete_keywords: 경쟁 주제 키워드(부분 문자열). None 이면 경쟁 판정을 하지 않는다.
 
     Returns:
         rank · channel_id · title · subscribers · avg_views_recent · n_used · efficiency ·
         last_upload_at · close_call · fit · dropped 줄 목록.
     """
-    entries: dict[str, tuple[ChannelMetrics, dict[str, object], float]] = {}
+    entries: dict[str, tuple[ChannelMetrics, dict[str, object], float, float]] = {}
     for cid in store.channels_for_topic(topic):
         m = store.latest_metrics(cid)
         if m is None:
             continue
+        titles = store.recent_video_titles(cid)
         if keywords is None and suffix_keywords is None:
             fit = 1.0
         else:
-            fit = topic_fit(store.recent_video_titles(cid), keywords or [], suffix_keywords)
-        entries[cid] = (m, store.channel_info(cid) or {}, fit)
+            fit = topic_fit(titles, keywords or [], suffix_keywords, suffix_exclude)
+        compete = topic_fit(titles, compete_keywords) if compete_keywords else 0.0
+        entries[cid] = (m, store.channel_info(cid) or {}, fit, compete)
 
-    newest_day = max((m.asof[:10] for m, _, _ in entries.values()), default="")
+    newest_day = max((m.asof[:10] for m, _, _, _ in entries.values()), default="")
     kept: list[ChannelMetrics] = []
     reasons: dict[str, str] = {}
-    for cid, (m, _, fit) in entries.items():
+    for cid, (m, _, fit, compete) in entries.items():
         if m.asof[:10] != newest_day:
             reasons[cid] = "stale"
+        elif store.is_topic_excluded(cid, topic):
+            reasons[cid] = "operator_excluded"
         elif fit < min_fit:
             reasons[cid] = "low_fit"
+        elif compete > 0 and compete >= fit:
+            reasons[cid] = "other_topic"
         else:
             kept.append(m)
     ranked = rank(kept)
@@ -234,9 +263,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     topic_cfg = json.loads((PROJECT_ROOT / "config" / "topics.json").read_text(encoding="utf-8"))[args.topic]
-    keywords: list[str] | None = topic_cfg.get("keywords")
-    suffixes: list[str] | None = topic_cfg.get("suffix_keywords")
-    min_fit = float(topic_cfg.get("min_fit", 0.0))
+    kwargs = ranking_kwargs(topic_cfg)
 
     now_dt = datetime.now(UTC)
     now = _iso(now_dt)
@@ -263,9 +290,7 @@ def main(argv: list[str] | None = None) -> int:
                 f"채널 {summary['channels']} · 실패 {summary['failed']} · 삭제 {summary['purged']} · "
                 f"파일 정리 {summary['files']} · 오늘 누적 유닛 {summary['units']}"
             )
-        table = ranking_table(
-            args.topic, store, keywords=keywords, min_fit=min_fit, suffix_keywords=suffixes
-        )
+        table = ranking_table(args.topic, store, **kwargs)
     print(summary_line)
 
     kept = [r for r in table if r["dropped"] is None]
@@ -281,7 +306,7 @@ def main(argv: list[str] | None = None) -> int:
             f"{r['rank']:>3} {r['avg_views_recent'] or '-':>10} {r['fit']:>5.2f} "
             f"{r['subscribers'] or '-':>10} {'*' if r['close_call'] else ' '} {r['title']}"
         )
-    print(f"제외한 채널 {len(dropped)}개 (지난 날짜 · 주제 적합도 미달)")
+    print(f"제외한 채널 {len(dropped)}개 (지난 날짜 · 주제 적합도 미달 · 다른 주제 · 운영자 제외)")
     for r in dropped[:DROPPED_ROWS_SHOWN]:
         print(f"    {r['title']} · {r['dropped']} · fit {r['fit']:.2f} · avg {r['avg_views_recent'] or '-'}")
     return 0

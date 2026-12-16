@@ -401,3 +401,25 @@ def test_gate_requires_hamnida_style() -> None:
     assert _check(_card()) == []
     sea = "바다 낚시와 산행을 함께 즐기는 기록을 담습니다. 계절마다 다른 풍경을 보여줍니다. " + TAIL
     assert not any("말투" in p for p in _check(_card(body=sea)))
+
+
+def test_gate_other_name_ignores_common_korean_word_token() -> None:
+    """다른 채널 이름의 3글자 한국어 토막(「산으로」)은 흔한 낱말이라 본문에 나와도 문제가 아니다."""
+    other = _ch(2, IDS[1], "산으로 가짜민")
+    body = "주말마다 산으로 향하는 기록을 담습니다. 두 번째 문장입니다."
+    problems = check_card(_card(body=body), A, [A, other], CTX, FORBIDDEN)
+    assert not any("다른 채널 이름" in p for p in problems)
+
+
+def test_gate_other_name_still_catches_long_korean_and_latin_tokens() -> None:
+    """4글자 이상 한국어 토막과 3글자 이상 라틴 토막은 여전히 잡는다."""
+    other = _ch(2, IDS[1], "가짜등산왕국 NaviB")
+    problems = check_card(_card(body="가짜등산왕국 이야기입니다. 두 번째 문장입니다."), A, [A, other], CTX, FORBIDDEN)
+    assert any("다른 채널 이름" in p for p in problems)
+    problems = check_card(_card(body="navib 와 함께 걷습니다. 두 번째 문장입니다."), A, [A, other], CTX, FORBIDDEN)
+    assert any("다른 채널 이름" in p for p in problems)
+
+
+def test_gate_display_name_drops_trailing_period() -> None:
+    """채널 이름 끝의 마침표는 낭독 이름에서 뗀다(「…입니다.입니다」 방지)."""
+    assert display_name("가짜오늘도밖입니다.") == "가짜오늘도밖입니다"

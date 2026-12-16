@@ -391,3 +391,24 @@ def test_episode_main_unknown_episode_returns_error(capsys: pytest.CaptureFixtur
     assert main(["build", "--episode", "no-such-episode"]) == 1
     assert "없는 편" in capsys.readouterr().out
 
+
+
+def test_episode_build_min_topic_long_videos_filters_channels(store: Store) -> None:
+    """편 조건 min_topic_long_videos: 올해 등산 긴 영상이 기준보다 적은 채널은 편에서 빠진다."""
+    episodes = {KEY: dict(EPISODES[KEY], conditions={}, min_topic_long_videos=2)}
+    topics = {"hiking": {"min_fit": 0.0, "keywords": ["등산"], "compete_keywords": ["캠핑"]}}
+    fake = FakeYouTube()
+    # 가: 올해 등산 긴 영상 3편 → 남는다
+    fake.add_channel(CH_A, "가짜 가", 100, [(f"a등산{i}", i + 1, 600, 1000, "none") for i in range(3)])
+    # 나: 평균은 더 높지만 등산 영상이 쇼츠 · 캠핑뿐 → 빠진다
+    fake.add_channel(
+        CH_B,
+        "가짜 나",
+        100,
+        [("b등산0", 1, 30, 5000, "none"), ("b등산캠핑1", 2, 600, 5000, "none"), ("b2", 3, 600, 5000, "none")],
+    )
+    _seed(store, fake, [CH_A, CH_B], [])
+
+    ep, _ = build_episode(store, _client(fake), KEY, episodes, topics, NOW)
+
+    assert [c.channel_id for c in ep.channels] == [CH_A]
