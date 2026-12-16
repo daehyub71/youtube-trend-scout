@@ -18,7 +18,13 @@ from typing import Any, Final
 from pipeline.paths import cache_dir
 from pipeline.schema import Episode, EpisodeChannel, ScriptCard
 from pipeline.script import assemble, card_text, display_name
-from pipeline.script_gate import channel_context, check_card, check_script
+from pipeline.script_gate import (
+    BODY_LEN,
+    BODY_SENTENCES,
+    channel_context,
+    check_card,
+    check_script,
+)
 
 GeminiFn = Callable[[str], str]
 ROOT: Final[Path] = Path(__file__).resolve().parents[1]
@@ -33,6 +39,22 @@ TITLE_COUNT: Final[int] = 10
 
 class GeminiError(Exception):
     """Gemini 웹 앱 호출 실패(로그인 · 사람 확인 · 시간 초과 · 빈 답 포함)."""
+
+
+def topic_words_for(episode_key: str) -> list[str]:
+    """편의 주제 낱말: config/episodes.json[편 키]["topic"] → config/topics.json[주제]["keywords"].
+
+    Args:
+        episode_key: 편 키, 예: hiking-longform.
+
+    Returns:
+        주제 낱말 목록(없으면 빈 목록).
+    """
+    episodes = json.loads((ROOT / "config" / "episodes.json").read_text(encoding="utf-8"))
+    topic = str(episodes.get(episode_key, {}).get("topic") or "")
+    topics = json.loads((ROOT / "config" / "topics.json").read_text(encoding="utf-8"))
+    keywords = topics.get(topic, {}).get("keywords", [])
+    return [str(word) for word in keywords]
 
 
 def _channel_by_id(ep: Episode) -> dict[str, EpisodeChannel]:
@@ -66,7 +88,7 @@ def build_prompt(ep: Episode, context: dict[str, Any], channel_ids: list[str]) -
         "- 나이 · 연령대는 공개 태그에 있는 것만 쓴다. 성별은 「여성」 「여자」만 쓴다.",
         "- 영상 제목을 인용하면 「」 안에 제목을 한 글자도 바꾸지 않고 그대로 쓴다. 최고 인기 영상 제목은 대본에 따로 나오니 본문에서 되풀이하지 않는다.",
         "- 특징 태그: 정확히 3개, 각 2~10자, 서로 달라야 한다.",
-        "- 소개 글: 60~200자, 2~3문장. 자료에 있는 사실만 쓴다.",
+        f"- 소개 글: {BODY_LEN[0]}~{BODY_LEN[1]}자, {BODY_SENTENCES[0]}~{BODY_SENTENCES[1]}문장. 자료(소개 글 · 영상 제목)에 있는 사실만 쓴다. 어떤 영상을 주로 올리는지, 다루는 소재 · 형식, 다른 채널과 다른 점을 담는다.",
         "- 추천 한 줄: 15~60자, 「~라면」 · 「~싶다면」 · 「~분께」 문형을 하나 쓴다.",
         "- 말투: 소개 글 · 추천 한 줄의 모든 문장을 「~입니다 · ~합니다」체로 끝낸다(「~이다 · ~한다」 금지).",
         "",
@@ -151,6 +173,7 @@ def write_cards(
     forbidden: dict[str, list[str]],
     batch: int = 5,
     retries: int = 1,
+    topic_words: Sequence[str] = (),
 ) -> tuple[dict[str, dict[str, Any]], dict[str, list[str]]]:
     """채널 글을 배치로 받아 검사하고, 문제 있는 카드만 다시 요청한다.
 
@@ -158,6 +181,7 @@ def write_cards(
         ep: 편 자료 묶음.
         context: 채널 자료(build_prompt 와 같다).
         gemini: 프롬프트 → 답 글.
+        topic_words: 편 주제 낱말(check_card 에 넘긴다).
         forbidden: 금지 낱말.
         batch: 한 번에 요청할 채널 수.
         retries: 문제 카드 재요청 횟수.
@@ -199,7 +223,13 @@ def write_cards(
                         recommend=str(entry["recommend"]),
                     )
                     problems = check_card(
-                        card, by_id[cid], ep.channels, context, forbidden, reserve=ep.reserve
+                        card,
+                        by_id[cid],
+                        ep.channels,
+                        context,
+                        forbidden,
+                        reserve=ep.reserve,
+                        topic_words=topic_words,
                     )
                 if problems:
                     issues[cid] = problems
@@ -317,6 +347,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     ep = episode_from_dict(json.loads((folder / "episode.json").read_text(encoding="utf-8")))
     context = json.loads((folder / "context.json").read_text(encoding="utf-8"))
     forbidden = json.loads(FORBIDDEN_PATH.read_text(encoding="utf-8"))
+    topic_words = topic_words_for(args.episode)
 
     failed: dict[str, list[str]] = {}
     if args.reuse:
@@ -331,7 +362,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         }
     else:
         try:
-            written, failed = write_cards(ep, context, gemini_web, forbidden)
+            written, failed = write_cards(
+                ep, context, gemini_web, forbidden, topic_words=topic_words
+            )
         except GeminiError as err:
             print(f"중단: {err}")
             return 1
@@ -342,7 +375,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     except ValueError as exc:
         print(f"중단: {exc}")
         return 1
-    issues = check_script(script, ep, context, forbidden)
+    issues = check_script(script, ep, context, forbidden, topic_words=topic_words)
     for cid, problems in failed.items():
         issues[cid] = [f"끝까지 기준 미달: {p}" for p in problems]
 

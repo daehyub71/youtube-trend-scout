@@ -41,7 +41,7 @@ describe("채널 상세 · 숫자 칸", () => {
     render(<ChannelView site={site} channel={channel} />);
     expect(screen.getByText("최근 업로드")).toBeInTheDocument();
     expect(screen.queryByText("업로드 주기")).not.toBeInTheDocument();
-    expect(screen.getByText("수락 뒤에만 보이는 칸: 최근 10편 평균 · 속한 편 순위")).toBeInTheDocument();
+    expect(screen.getByText("수락 뒤에만 보이는 칸: 최근 10편 총 조회수 · 속한 편 순위")).toBeInTheDocument();
   });
 
   it("수락 뒤: 네 번째 칸은 업로드 주기, 라벤더 띠는 없다", () => {
@@ -100,5 +100,32 @@ describe("채널 상세 · 그래프 대체 표시", () => {
     await userEvent.click(toggles[0]);
     expect(screen.getByRole("button", { name: "표 접기" })).toBeInTheDocument();
     expect(screen.getAllByRole("table")[0]).toBeInTheDocument();
+  });
+});
+
+describe("채널 상세 · 속한 편 소개 글", () => {
+  const TAG = "채널 레이더 소개 · AI로 쓰고 자료 범위 안에서 검사한 글";
+  const INTRO = "가짜 소개 문장입니다. 두 번째 문장도 가짜입니다. 실제 채널이 아닙니다.";
+
+  it("편 소개 글이 있으면 글과 꼬리표가 보인다", () => {
+    const { site, channel } = load();
+    const withIntro = {
+      ...channel,
+      episodes: [{ key: "hiking-longform", title: "가짜 편", intro: INTRO }],
+    };
+    render(<ChannelView site={site} channel={withIntro} />);
+    expect(screen.getByText(INTRO)).toBeInTheDocument();
+    expect(screen.getByText(TAG)).toBeInTheDocument();
+  });
+
+  it("편 소개 글이 없으면 글도 꼬리표도 보이지 않는다", () => {
+    const { site, channel } = load();
+    const withoutIntro = {
+      ...channel,
+      episodes: [{ key: "hiking-longform", title: "가짜 편" }],
+    };
+    render(<ChannelView site={site} channel={withoutIntro} />);
+    expect(screen.getByText("가짜 편 →")).toBeInTheDocument();
+    expect(screen.queryByText(TAG)).not.toBeInTheDocument();
   });
 });

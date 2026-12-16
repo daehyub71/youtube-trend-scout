@@ -3,7 +3,7 @@
 검사 항목: ① 숫자(자료에 없는 숫자 · 수량 표현) ② 다른 채널 이름(예비 채널 포함)
 ③ 금지 낱말 · 자료에 없는 한글 수 ④ 나이 · 연령대 · 성별 낱말(공개 태그에 있을 때만)
 ⑤ 길이 · 개수 · 추천 문형 ⑥ 따옴표 인용 제목의 근거.
-낭독 전체 길이(250~380자)는 check_script 에서 본다.
+낭독 전체 길이(READING_LEN)는 check_script 에서 본다.
 """
 
 from __future__ import annotations
@@ -44,10 +44,10 @@ PLAIN_END_RE: Final[re.Pattern[str]] = re.compile(r"(?<!니)다(?:[.!?]+|$)")
 
 FEATURE_COUNT: Final[int] = 3
 FEATURE_LEN: Final[tuple[int, int]] = (2, 10)
-BODY_LEN: Final[tuple[int, int]] = (60, 200)
-BODY_SENTENCES: Final[tuple[int, int]] = (2, 3)
+BODY_LEN: Final[tuple[int, int]] = (150, 300)
+BODY_SENTENCES: Final[tuple[int, int]] = (3, 4)
 RECOMMEND_LEN: Final[tuple[int, int]] = (15, 60)
-READING_LEN: Final[tuple[int, int]] = (250, 380)
+READING_LEN: Final[tuple[int, int]] = (300, 540)
 QUOTE_MIN_LEN: Final[int] = 4
 
 
@@ -112,19 +112,28 @@ def _remove_own_name(text: str, ch: EpisodeChannel) -> str:
     return _spaceless_pattern(name).sub(" ", text)
 
 
-def _other_names(ch: EpisodeChannel, others: Sequence[EpisodeChannel]) -> set[str]:
-    """다른 채널 이름 변형 집합: 공백 뺀 이름 · 라틴 꼬리(소문자) · 토막(한국어 4글자 · 라틴 3글자 이상)."""
+def _other_names(
+    ch: EpisodeChannel,
+    others: Sequence[EpisodeChannel],
+    topic_words: Sequence[str] = (),
+) -> set[str]:
+    """다른 채널 이름 변형 집합: 공백 뺀 이름 · 라틴 꼬리(소문자) · 토막(한국어 4글자 · 라틴 3글자 이상).
+
+    토막이 주제 낱말(topic_words)과 같으면(소문자·공백 제거 기준) 뺀다. 공백 뺀 전체 이름은 그대로 둔다.
+    """
+    topic_norm = {w.lower().replace(" ", "") for w in topic_words}
     names: set[str] = set()
     for other in others:
         if other.channel_id == ch.channel_id:
             continue
-        display = display_name(other.title).replace(" ", "")
+        # 비교 문장과 같은 규칙(공백 뺌 · 소문자)으로 맞춘다
+        display = display_name(other.title).replace(" ", "").lower()
         if len(display) >= 2:
             names.add(display)
         for token in TOKEN_RE.findall(other.title):
             # 한국어 3글자 토막(「산으로」 · 「건강한」)은 흔한 낱말과 겹쳐 4글자 이상만, 라틴 · 숫자는 3글자 이상
             min_len = 4 if re.search(r"[가-힣]", token) else 3
-            if len(token) >= min_len:
+            if len(token) >= min_len and token.lower() not in topic_norm:
                 names.add(token.lower())
     return names
 
@@ -136,6 +145,7 @@ def check_card(
     context: dict[str, Any],
     forbidden: dict[str, list[str]],
     reserve: Sequence[EpisodeChannel] = (),
+    topic_words: Sequence[str] = (),
 ) -> list[str]:
     """카드 한 장의 LLM 글을 검사한다. 빈 목록이면 통과.
 
@@ -146,6 +156,7 @@ def check_card(
         context: 채널 자료(context.json 실물 모양 또는 평평한 모양, channel_context 가 읽는다).
         forbidden: 분류 → 금지 낱말 목록. 「person」 분류는 채널 자료에 있으면 허용.
         reserve: 예비 채널(다음 편용) — 이름도 다른 채널 이름으로 본다.
+        topic_words: 편 주제 낱말(topics.json keywords). 다른 채널 제목의 토막이 이와 같으면 이름으로 보지 않는다.
 
     Returns:
         문제 문구 목록.
@@ -176,7 +187,7 @@ def check_card(
         if len(name) >= 2 and name in text:
             problems.append(f"다른 채널 이름: {name}")
     spaceless = re.sub(r"\s+", "", text).lower()
-    for name in sorted(_other_names(ch, [*all_channels, *reserve])):
+    for name in sorted(_other_names(ch, [*all_channels, *reserve], topic_words)):
         if name in spaceless:
             problems.append(f"다른 채널 이름: {name}")
 
@@ -236,10 +247,10 @@ def check_card(
     if len(set(card.features)) != len(card.features):
         problems.append("features 가 서로 같다")
     if not BODY_LEN[0] <= len(card.body) <= BODY_LEN[1]:
-        problems.append(f"body 길이 {len(card.body)}자(60~200자)")
+        problems.append(f"body 길이 {len(card.body)}자({BODY_LEN[0]}~{BODY_LEN[1]}자)")
     sentences = len(SENTENCE_END_RE.findall(card.body))
     if not BODY_SENTENCES[0] <= sentences <= BODY_SENTENCES[1]:
-        problems.append(f"body 문장 수 {sentences}(2~3문장)")
+        problems.append(f"body 문장 수 {sentences}({BODY_SENTENCES[0]}~{BODY_SENTENCES[1]}문장)")
     if not RECOMMEND_LEN[0] <= len(card.recommend) <= RECOMMEND_LEN[1]:
         problems.append(f"recommend 길이 {len(card.recommend)}자(15~60자)")
     if not any(form in card.recommend for form in RECOMMEND_FORMS):
@@ -261,6 +272,7 @@ def check_script(
     ep: Episode,
     context: dict[str, Any],
     forbidden: dict[str, list[str]],
+    topic_words: Sequence[str] = (),
 ) -> dict[str, list[str]]:
     """대본 전체를 검사한다. 채널마다 문제 목록(없으면 빈 목록).
 
@@ -269,6 +281,7 @@ def check_script(
         ep: 편 자료 묶음(예비 채널 포함).
         context: 채널 자료(check_card 와 같다).
         forbidden: 금지 낱말.
+        topic_words: 편 주제 낱말(check_card 와 같다).
 
     Returns:
         channel_id → 문제 목록.
@@ -280,9 +293,11 @@ def check_script(
         if card is None:
             result[ch.channel_id] = ["카드가 없다"]
             continue
-        problems = check_card(card, ch, ep.channels, context, forbidden, reserve=ep.reserve)
+        problems = check_card(
+            card, ch, ep.channels, context, forbidden, reserve=ep.reserve, topic_words=topic_words
+        )
         length = len(card_text(card, ch))
         if not READING_LEN[0] <= length <= READING_LEN[1]:
-            problems.append(f"낭독 길이 {length}자(250~380자)")
+            problems.append(f"낭독 길이 {length}자({READING_LEN[0]}~{READING_LEN[1]}자)")
         result[ch.channel_id] = problems
     return result

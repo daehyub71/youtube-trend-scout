@@ -25,7 +25,7 @@ def _seed(store: Store, cid: str, titles: list[str], avg: int) -> None:
         for i, t in enumerate(titles)
     ]
     store.add_video_snapshots(videos, NOW)
-    store.save_metrics(ChannelMetrics(cid, ASOF, avg, 1))
+    store.save_metrics(ChannelMetrics(cid, ASOF, avg, 1, total_views_recent=avg))
 
 
 def test_snapshot_fit_drops_low_fit_channels_to_the_end(tmp_path: pathlib.Path) -> None:

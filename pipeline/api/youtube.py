@@ -311,6 +311,37 @@ class YouTubeClient:
                 )
         return out
 
+    def search_recent_video_channels(
+        self, query: str, published_after: str, max_results: int = 50
+    ) -> list[str]:
+        """기간 안의 영상을 검색해 올린 채널 id 목록을 받는다 (search.list, 100유닛).
+
+        Args:
+            query: 검색어.
+            published_after: 이 시각 이후 올라온 영상만(ISO 8601, …Z).
+            max_results: 최대 영상 수(API 상한 50).
+
+        Returns:
+            채널 id 목록(중복 없이 검색 순서 유지).
+        """
+        data = self._get(
+            "search",
+            COST_SEARCH,
+            part="snippet",
+            type="video",
+            regionCode="KR",
+            relevanceLanguage="ko",
+            publishedAfter=published_after,
+            q=query,
+            maxResults=min(max_results, 50),
+        )
+        out: list[str] = []
+        for item in data.get("items", []):
+            cid = item.get("snippet", {}).get("channelId")
+            if cid and cid not in out:
+                out.append(str(cid))
+        return out
+
     def search_channels(self, query: str, max_results: int = 25) -> list[str]:
         """한국어 채널 검색으로 채널 id 목록을 받는다 (search.list, 100유닛).
 

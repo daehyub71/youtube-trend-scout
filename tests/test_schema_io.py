@@ -43,6 +43,7 @@ def _channel(rank: int, cid: str, avg: int) -> EpisodeChannel:
         long_count=8,
         short_count=2,
         avg_views_recent=avg,
+        total_views_recent=avg,  # 테스트 자료: 합계는 평균과 같은 값으로 둔다
         n_used=2,
         recent_video_ids=["v1", "v2"],
         efficiency=None,
@@ -122,11 +123,20 @@ def test_schema_io_validate_flags_bad_channel_id() -> None:
 
 
 def test_schema_io_validate_flags_avg_not_descending() -> None:
-    """평균 조회수가 내림차순이 아니면 문제다. 같은 값은 허용한다."""
+    """총 조회수가 내림차순이 아니면 문제다. 같은 값은 허용한다. 평균만 보고 통과시키지 않는다."""
     up = _episode([_channel(1, CH_IDS[0], 100), _channel(2, CH_IDS[1], 200)])
     same = _episode([_channel(1, CH_IDS[0], 100), _channel(2, CH_IDS[1], 100)])
-    assert any("평균" in p or "avg" in p for p in validate_episode(up))
+    assert any("총 조회수" in p for p in validate_episode(up))
     assert validate_episode(same) == []
+    # 평균은 내림차순이어도 총 조회수가 올라가면 문제다
+    skew = _episode([_channel(1, CH_IDS[0], 100), _channel(2, CH_IDS[1], 90)])
+    skew = _episode(
+        [
+            dataclasses.replace(skew.channels[0], total_views_recent=100),
+            dataclasses.replace(skew.channels[1], total_views_recent=300),
+        ]
+    )
+    assert any("총 조회수" in p for p in validate_episode(skew))
 
 
 def test_schema_io_validate_flags_n_used_range_and_ids_length() -> None:
@@ -166,3 +176,13 @@ def test_schema_io_example_file_passes_validation() -> None:
     assert all(c.channel_id.startswith("UC") and len(c.channel_id) == 24 for c in ep.channels)
     assert validate_episode(ep) == []
 
+
+
+def test_schema_io_legacy_channel_fills_total_from_avg_times_n_used() -> None:
+    """총 조회수 칸이 없는 옛 JSON 은 평균 × 편수로 채운다(근사, docstring 에 명시)."""
+    ep = _episode([_channel(1, CH_IDS[0], 500)])
+    raw = episode_to_dict(ep)
+    for ch in raw["channels"]:
+        del ch["total_views_recent"]
+    restored = episode_from_dict(raw)
+    assert restored.channels[0].total_views_recent == 500 * restored.channels[0].n_used

@@ -84,7 +84,7 @@ def review_queue(
 ) -> list[dict[str, Any]]:
     """편 주제의 채널을 확인 목록 줄로 만든다. 제외 줄도 빼지 않는다.
 
-    정렬: 순위 있는 줄(rank 오름차순) → 제외 줄(평균 조회수 내림차순).
+    정렬: 순위 있는 줄(rank 오름차순) → 제외 줄(총 조회수 내림차순).
 
     Args:
         store: 저장소.
@@ -93,7 +93,7 @@ def review_queue(
         topics: 주제 사전(config/topics.json).
 
     Returns:
-        rank · channel_id · title · subscribers · avg_views_recent · fit · dropped ·
+        rank · channel_id · title · subscribers · avg_views_recent · total_views_recent · fit · dropped ·
         last_upload_at · status · reason · tags · recent_titles · channel_url 줄 목록.
     """
     episode = dict(episodes[episode_key], key=episode_key)
@@ -110,6 +110,7 @@ def review_queue(
                 "title": r["title"],
                 "subscribers": r["subscribers"],
                 "avg_views_recent": r["avg_views_recent"],
+                "total_views_recent": r["total_views_recent"],
                 "fit": r["fit"],
                 "dropped": r["dropped"],
                 "last_upload_at": r["last_upload_at"],
@@ -123,7 +124,7 @@ def review_queue(
     ranked = sorted((r for r in rows if r["rank"] is not None), key=lambda r: int(r["rank"]))
     dropped = sorted(
         (r for r in rows if r["rank"] is None),
-        key=lambda r: -(r["avg_views_recent"] or 0),
+        key=lambda r: -(r["total_views_recent"] or 0),
     )
     return ranked + dropped
 

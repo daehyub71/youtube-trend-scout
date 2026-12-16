@@ -18,6 +18,7 @@ RANKING_ONLY_KEYS: frozenset[str] = frozenset(
     {
         "rank",
         "avg_views_recent",
+        "total_views_recent",
         "n_used",
         "close_call_with",
         "efficiency",
@@ -117,6 +118,7 @@ class ChannelSummary(TypedDict):
     # ── 수락 뒤(ranking_public=true)에만 ──
     rank: NotRequired[int]
     avg_views_recent: NotRequired[int]
+    total_views_recent: NotRequired[int]  # 순위 기준(합계), 수락 뒤에만
     n_used: NotRequired[int]
     close_call_with: NotRequired[list[str]]
     upload_interval_days: NotRequired[float]
@@ -131,14 +133,14 @@ class TopicFile(TypedDict):
     field: str
     bg: str
     asof: str
-    channels: list[ChannelSummary]  # 수락 전: 이름 가나다순 · 수락 뒤: avg_views_recent 내림차순
+    channels: list[ChannelSummary]  # 수락 전: 이름 가나다순 · 수락 뒤: total_views_recent 내림차순
 
 
 class EpisodeCriteria(TypedDict):
     """편 선정 기준 문구."""
 
-    metric: str  # 예: "최근 공개 일반 영상 10편 평균 조회수"
-    exclude: str  # 예: "쇼츠 · 라이브 제외"
+    metric: str  # 예: "최근 공개 일반 영상 10편 총 조회수"
+    exclude: str  # 예: "쇼츠 · 진행 중 라이브 제외, 지난 방송 포함"
     target: str  # 예: "본인이 밝힌 표현 + 운영자 확인"
 
 
@@ -168,6 +170,7 @@ class EpisodeRef(TypedDict):
 
     key: str
     title: str
+    intro: NotRequired[str]  # 검사 게이트를 통과한 대본 카드의 소개 글(없으면 키 없음)
 
 
 class ChannelFile(ChannelSummary):

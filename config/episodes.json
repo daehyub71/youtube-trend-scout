@@ -1,9 +1,25 @@
 {
   "hiking-longform": {
     "topic": "hiking",
-    "title": "요즘 뜨는 등산 유튜버 TOP10 · 긴 영상 중심",
+    "title": "요즘 뜨는 등산 유튜버 TOP10",
     "conditions": {},
     "conditions_text": "올해 올린 긴 영상 중 등산 영상 10편 이상 · 최근 90일 안에 일반 영상 공개",
+    "min_topic_long_videos": 10,
+    "active_days": 90
+  },
+  "gadgets-longform": {
+    "topic": "gadgets",
+    "title": "요즘 뜨는 스마트 기기 리뷰 유튜버 TOP10",
+    "conditions": {},
+    "conditions_text": "올해 올린 긴 영상 중 스마트 기기 영상 10편 이상 · 최근 90일 안에 일반 영상 공개",
+    "min_topic_long_videos": 10,
+    "active_days": 90
+  },
+  "ai-longform": {
+    "topic": "ai-tools",
+    "title": "요즘 뜨는 AI 활용 유튜버 TOP10",
+    "conditions": {},
+    "conditions_text": "올해 올린 긴 영상 중 AI 활용 영상 10편 이상 · 최근 90일 안에 일반 영상 공개",
     "min_topic_long_videos": 10,
     "active_days": 90
   }

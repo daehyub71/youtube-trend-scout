@@ -14,12 +14,20 @@ from pipeline.schema import SCRIPT_SCHEMA, Episode, EpisodeChannel, Script, Scri
 
 TOP_TITLE_LEN: Final[int] = 40
 _HANGUL_RE: Final[re.Pattern[str]] = re.compile(r"[가-힣]")
-# 한글 뒤 공백 + 라틴 문자 꼬리(예: 「가짜산 FakeSan」)
-_LATIN_TAIL_RE: Final[re.Pattern[str]] = re.compile(r"(?<=[가-힣\d])\s+[A-Za-z][\w .&'\-]*$")
+# 한글 뒤 공백(또는 밑줄) + ASCII 라틴 문자 꼬리(예: 「가짜산 FakeSan」). \w 는 한글을 받으므로 쓰지 않는다.
+_LATIN_TAIL_RE: Final[re.Pattern[str]] = re.compile(r"(?<=[가-힣\d])[_\s]+([A-Za-z][A-Za-z0-9 _.&'\-]*)$")
+# 끝 라틴 약어(대문자 3글자 이하, 예: 「AI」)는 이름의 일부로 남긴다
+_ABBR_RE: Final[re.Pattern[str]] = re.compile(r"[A-Z]{1,3}")
+# 구분 기호(| · ㅣ · 앞뒤 공백 있는 - · l) 뒤는 버린다
+_NAME_SEP_RE: Final[re.Pattern[str]] = re.compile(r"\s*[|ㅣ]\s*|\s+-\s+|\s+l\s+")
+# 끝 괄호 꼬리(예: 「(DaveLee)」)
+_BRACKET_TAIL_RE: Final[re.Pattern[str]] = re.compile(r"\s*\([^()]*\)$")
 
 
 def display_name(title: str) -> str:
-    """채널 이름에서 영어 병기를 뗀다. 한글이 없으면 그대로 둔다.
+    """채널 이름을 낭독용으로 줄인다. 한글이 없으면 그대로 둔다.
+
+    구분 기호 뒤 토막, 끝 괄호, 끝 라틴 꼬리(약어는 남김)를 뗀다. 끝 마침표는 뗀다.
 
     Args:
         title: 채널 제목.
@@ -29,9 +37,15 @@ def display_name(title: str) -> str:
     """
     # 끝의 마침표는 낭독 이름에서 뗀다(「…입니다.입니다」 방지)
     text = title.strip().rstrip(".")
+    first = _NAME_SEP_RE.split(text, maxsplit=1)[0].strip()
+    text = first or text
     if not _HANGUL_RE.search(text):
         return text
-    return _LATIN_TAIL_RE.sub("", text).strip()
+    text = (_BRACKET_TAIL_RE.sub("", text).strip()) or text
+    match = _LATIN_TAIL_RE.search(text)
+    if match and not _ABBR_RE.fullmatch(match.group(1).strip()):
+        text = text[: match.start()].strip() or text
+    return text
 
 
 _TAG_RE: Final[re.Pattern[str]] = re.compile(r"\[[^\]]{1,10}\]")
@@ -44,6 +58,31 @@ def _join_sep(match: re.Match[str]) -> str:
     """구분 기호(ㅣ · | · /)를 낭독용 쉼표로. 앞이 문장 부호면 띄어쓰기만."""
     before = match.string[: match.start()].rstrip()
     return " " if before.endswith(("?", "!", ".")) else ", "
+
+
+_BRACKET_PAIRS: Final[dict[str, str]] = {"(": ")", "[": "]", "「": "」"}
+
+
+def _trim_unclosed_bracket(text: str) -> str:
+    """닫히지 않은 마지막 여는 괄호 앞까지 자른다(「(feat」 같은 찌꺼기 방지).
+
+    Args:
+        text: 자른 뒤의 낭독 제목.
+
+    Returns:
+        닫히지 않은 괄호를 뗀 제목. 결과가 비면 원래 값을 돌려준다.
+    """
+    closers = set(_BRACKET_PAIRS.values())
+    stack: list[int] = []
+    for i, ch in enumerate(text):
+        if ch in _BRACKET_PAIRS:
+            stack.append(i)
+        elif ch in closers and stack:
+            stack.pop()
+    if not stack:
+        return text
+    trimmed = text[: stack[-1]].rstrip(" ,.")
+    return trimmed or text
 
 
 def spoken_title(title: str) -> str:
@@ -73,7 +112,7 @@ def spoken_title(title: str) -> str:
         if not kept:
             cut = text[:TOP_TITLE_LEN]
             kept = cut.rsplit(" ", 1)[0] if " " in cut else cut
-        text = kept
+        text = _trim_unclosed_bracket(kept)
     return text.rstrip(" ,.·")
 
 
@@ -84,15 +123,15 @@ def numbers_sentence(ch: EpisodeChannel) -> str:
         ch: 순위에 든 채널 한 줄.
 
     Returns:
-        구독자 · 평균 조회수 · 누적 · 편수 · 최고 영상 문장.
+        구독자 · 최근 n편 총 조회수 · 누적 · 편수 · 최고 영상 문장.
     """
     if ch.subscribers is None:
         head = "구독자 수는 비공개입니다. "
     else:
         head = f"구독자 {spoken_count(ch.subscribers)}명, "
     text = (
-        f"{head}최근 일반 영상 {spoken_count(ch.n_used)}편 평균 조회수 "
-        f"{spoken_count(ch.avg_views_recent)}회. "
+        f"{head}최근 일반 영상 {spoken_count(ch.n_used)}편 총 조회수 "
+        f"{spoken_count(ch.total_views_recent)}회. "
         f"누적 조회수 {spoken_count(ch.total_views)}회, "
         f"일반 영상 {spoken_count(ch.long_count)}편과 쇼츠 {spoken_count(ch.short_count)}편을 올렸습니다."
     )
@@ -122,7 +161,9 @@ def intro_text(ep: Episode) -> str:
 
 
 def outro_text(ep: Episode) -> str:
-    """편 아웃트로: 순위 기준 재고지 · 공식 순위가 아님 · 다음 편 주제 요청.
+    """편 아웃트로: AI 활용 고지 · 대상 조건 · 순위 기준 재고지 · 공식 순위가 아님 · 다음 편 주제 요청(D43).
+
+    편 조건(criteria["conditions"])이 있으면 대상 문장을, 조건에 「긴 영상」이 있으면 그 뜻(쇼츠가 아닌 일반 영상)을 더한다.
 
     Args:
         ep: 편 자료 묶음.
@@ -132,11 +173,19 @@ def outro_text(ep: Episode) -> str:
     """
     metric = ep.criteria["metric"]
     exclude = ep.criteria["exclude"]
-    return (
-        f"순위 기준은 {metric}({exclude})입니다. "
-        "YouTube 공식 순위가 아니라 공개 수치로 직접 집계한 결과입니다. "
-        "다음 편에서 다뤘으면 하는 주제는 댓글로 남겨 주세요."
-    )
+    conditions = str(ep.criteria.get("conditions") or "").strip()
+    parts = [
+        "이 영상도 AI를 활용해 만들었습니다.",
+        "AI로 후보 채널을 찾고 소개 글을 썼고, 숫자와 순위는 YouTube 공개 수치로 직접 계산했습니다.",
+    ]
+    if conditions:
+        parts.append(f"대상은 {conditions.replace(' · ', ', ')} 채널입니다.")
+        if "긴 영상" in conditions:
+            parts.append("긴 영상은 쇼츠가 아닌 일반 영상입니다.")
+    parts.append(f"순위 기준은 {metric}({exclude})입니다.")
+    parts.append("YouTube 공식 순위가 아니라 공개 수치로 직접 집계한 결과입니다.")
+    parts.append("다음 편에서 다뤘으면 하는 주제는 댓글로 남겨 주세요.")
+    return " ".join(parts)
 
 
 def assemble(ep: Episode, written: dict[str, dict[str, Any]]) -> Script:

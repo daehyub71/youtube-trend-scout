@@ -73,7 +73,7 @@ export default function HomePage() {
           주제와 조건으로
         </h1>
         <p className="max-w-xl text-lg text-muted">
-          「요즘 뜨는 긴 영상 중심 등산 유튜버」처럼 주제를 고르고 조건을 붙이면, 공개 수치로 직접 모은 채널이 나옵니다.
+          「요즘 뜨는 바이브코딩 유튜버」처럼 주제를 고르고 조건을 붙이면, 공개 수치로 직접 모은 채널이 나옵니다.
         </p>
         <div className="mb-14 mt-2 flex flex-wrap gap-3">
           <Link href="/topics/" className="whitespace-nowrap rounded-full bg-accent px-6 py-3 font-bold text-white hover:bg-accent-strong">

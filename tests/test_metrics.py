@@ -53,7 +53,9 @@ def chan(subs: int | None = 1000) -> ChannelStats:
 
 def cm(cid: str, avg: int | None) -> ChannelMetrics:
     """가짜 채널 지표(순위 테스트용)."""
-    return ChannelMetrics(channel_id=cid, asof=ASOF, avg_views_recent=avg, n_used=0 if avg is None else 1)
+    return ChannelMetrics(
+        channel_id=cid, asof=ASOF, avg_views_recent=avg, n_used=0 if avg is None else 1, total_views_recent=avg
+    )
 
 
 def test_metrics_short_max_is_180() -> None:
@@ -200,3 +202,35 @@ def test_metrics_close_calls_custom_ratio_and_skip_none() -> None:
     ranked = [cm("UCa", 1000), cm("UCb", 900), cm("UCc", None)]
     assert close_calls(ranked, ratio=0.1) == [("UCa", "UCb")]
     assert close_calls(ranked) == []
+
+
+def test_metrics_total_is_exact_sum_and_rank_uses_total() -> None:
+    """총 조회수는 쓴 영상 조회수의 정확한 합이고, 순위는 평균이 아니라 총 조회수로 매긴다."""
+    # 가짜 채널 A: 영상 2편 합 3000(평균 1500) · 가짜 채널 B: 영상 4편 합 2800(평균 700)
+    a = compute_metrics(chan(), [vid(1, views=1000), vid(2, views=2000)], None, ASOF)
+    assert a.total_views_recent == 3000
+    assert a.avg_views_recent == 1500
+    b_videos = [vid(i, day=i, views=700) for i in range(1, 5)]
+    b_stats = ChannelStats(
+        channel_id="UC" + "c" * 22,
+        title="가짜 B",
+        description="",
+        subscribers=1000,
+        view_count=0,
+        video_count=0,
+        published_at="2020-01-01T00:00:00Z",
+        country="",
+    )
+    b = compute_metrics(b_stats, b_videos, None, ASOF)
+    assert b.total_views_recent == 2800
+    # 평균은 A 가 높지만 총 조회수는 B 가 높으니 B 가 1위다
+    a_m = ChannelMetrics(channel_id="UC" + "a" * 22, asof=ASOF, avg_views_recent=1500, n_used=2, total_views_recent=3000)
+    b_m = ChannelMetrics(channel_id="UC" + "d" * 22, asof=ASOF, avg_views_recent=1200, n_used=2, total_views_recent=2400)
+    ranked = rank([a_m, b_m])
+    assert [m.channel_id for m in ranked] == [a_m.channel_id, b_m.channel_id]
+
+
+def test_metrics_total_none_when_no_regular_video() -> None:
+    """일반 영상이 없으면 총 조회수도 None 이다."""
+    m = compute_metrics(chan(), [vid(1, dur=60)], None, ASOF)
+    assert m.total_views_recent is None

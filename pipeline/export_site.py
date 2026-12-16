@@ -24,10 +24,12 @@ from pipeline.models import ChannelMetrics
 from pipeline.paths import cache_dir
 from pipeline.publish_check import check_site, public_tags
 from pipeline.schema import Episode, EpisodeChannel
-from pipeline.schema_io import episode_from_dict
+from pipeline.schema_io import episode_from_dict, script_from_dict
+from pipeline.script_gate import check_script
 from pipeline.site_schema import SITE_SCHEMA
 from pipeline.snapshot import ranking_kwargs, ranking_table
 from pipeline.store import Store
+from pipeline.writer import FORBIDDEN_PATH, topic_words_for
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 BLURB_MAX = 80
@@ -36,8 +38,8 @@ SERIES_DAYS = 30
 SERIES_MAX = 30
 RECENT_MAX = 20
 POPULAR_MAX = 3
-CRITERIA_METRIC = "최근 공개 일반 영상 10편 평균 조회수"
-CRITERIA_EXCLUDE = "쇼츠 · 라이브 제외"
+CRITERIA_METRIC = "최근 공개 일반 영상 10편 총 조회수"
+CRITERIA_EXCLUDE = "쇼츠 · 진행 중 라이브 제외, 지난 방송 포함"
 CRITERIA_TARGET = "본인이 밝힌 표현 + 운영자 확인"
 CHANNEL_URL_PREFIX = "https://www.youtube.com/channel/"
 TIME_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
@@ -115,14 +117,16 @@ def _summary(store: Store, channel_id: str, title_hint: str) -> dict[str, Any]:
 def _ranking_extras(
     rank_no: int,
     avg: int | None,
+    total: int | None,
     n_used: int,
     partners: list[str],
     interval: float | None,
 ) -> dict[str, Any]:
-    """수락 뒤에만 붙는 순위 칸."""
+    """수락 뒤에만 붙는 순위 칸(순위 기준은 총 조회수, 평균은 참고 칸)."""
     extras: dict[str, Any] = {
         "rank": rank_no,
         "avg_views_recent": int(avg or 0),
+        "total_views_recent": int(total or 0),
         "n_used": n_used,
         "close_call_with": partners,
     }
@@ -158,6 +162,7 @@ def _topic_channels(
                 _ranking_extras(
                     position,
                     row["avg_views_recent"],
+                    row["total_views_recent"],
                     int(row["n_used"]),
                     partners.get(cid, []),
                     None if m is None else m.upload_interval_days,
@@ -179,7 +184,14 @@ def _episode_channels(
         if ranking_public:
             partners = [p for p in c.close_call_with if p in allowed]
             entry.update(
-                _ranking_extras(c.rank, c.avg_views_recent, c.n_used, partners, c.upload_interval_days)
+                _ranking_extras(
+                    c.rank,
+                    c.avg_views_recent,
+                    c.total_views_recent,
+                    c.n_used,
+                    partners,
+                    c.upload_interval_days,
+                )
             )
         out.append(entry)
     return out
@@ -238,6 +250,7 @@ def build_site(
     ranking_public: bool,
     bundles: dict[str, Episode],
     now: str,
+    intros: dict[str, dict[str, str]] | None = None,
 ) -> tuple[Files, Allowed]:
     """사이트 전체 자료를 만든다(검사 전).
 
@@ -252,6 +265,7 @@ def build_site(
         ranking_public: 수락 뒤 모드 여부.
         bundles: 편 키 → 편 자료 묶음(없는 편은 빠진다).
         now: 생성 시각 ISO 8601.
+        intros: load_intros 결과(편 키 → 채널 ID → 소개 글). None 이면 소개 글을 싣지 않는다.
 
     Returns:
         (상대 경로 → 자료, 상대 경로 → 그 파일에 나와도 되는 channel_id 집합).
@@ -287,7 +301,10 @@ def build_site(
         members = {str(c["channel_id"]) for c in top + reserve}
         episode_sets[ep_key] = members
         title = str(cfg.get("title") or bundle.title)
-        episode_meta[ep_key] = {"title": title, "topic": str(cfg["topic"]), "top": top, "reserve": reserve}
+        target = str(cfg.get("conditions_text") or CRITERIA_TARGET)
+        episode_meta[ep_key] = {
+            "title": title, "topic": str(cfg["topic"]), "top": top, "reserve": reserve, "target": target,
+        }
         episode_entries.append(
             {
                 "key": ep_key,
@@ -336,7 +353,7 @@ def build_site(
             "criteria": {
                 "metric": CRITERIA_METRIC,
                 "exclude": CRITERIA_EXCLUDE,
-                "target": str(cfg.get("conditions_text") or CRITERIA_TARGET),
+                "target": meta["target"],
             },
             "channels": meta["top"],
             "reserve": meta["reserve"],
@@ -357,9 +374,15 @@ def build_site(
     all_ids = sorted(set().union(*topic_sets.values(), *episode_sets.values()) if (topic_sets or episode_sets) else set())
     for cid in all_ids:
         topics_of = [k for k in topic_sets if cid in topic_sets[k]]
-        episodes_of = [
-            {"key": k, "title": episode_meta[k]["title"]} for k in episode_sets if cid in episode_sets[k]
-        ]
+        episodes_of = []
+        for k, members in episode_sets.items():
+            if cid not in members:
+                continue
+            row: dict[str, str] = {"key": k, "title": episode_meta[k]["title"]}
+            intro = (intros or {}).get(k, {}).get(cid)
+            if intro:
+                row["intro"] = intro
+            episodes_of.append(row)
         files[f"channels/{cid}.json"] = _channel_file(store, cid, site_asof, topics_of, episodes_of)
         allowed[f"channels/{cid}.json"] = {cid}
     _fill_first_video(files, _first_video_map(bundles))
@@ -410,6 +433,40 @@ def load_bundles(root: Path, episodes: dict[str, Any]) -> tuple[dict[str, Episod
             continue
         bundles[key] = episode_from_dict(json.loads(path.read_text(encoding="utf-8")))
     return bundles, missing
+
+
+def load_intros(root: Path, bundles: dict[str, Episode]) -> dict[str, dict[str, str]]:
+    """편마다 검사 게이트를 통과한 카드의 소개 글(body)을 채널 ID별로 모은다.
+
+    편 폴더에 script.json · context.json 이 모두 있어야 한다(없거나 읽을 수 없으면 그 편은 빈 사전).
+    check_script 가 문제를 하나도 내지 않은 채널의 body 만 싣고, 연락처는 지운다.
+
+    Args:
+        root: 편 자료 폴더(cache_dir()/"episodes").
+        bundles: load_bundles 결과(편 키 → 편 자료).
+
+    Returns:
+        편 키 → {채널 ID: 소개 글}. 통과한 카드가 없는 편도 빈 사전으로 든다.
+    """
+    forbidden: dict[str, list[str]] = json.loads(FORBIDDEN_PATH.read_text(encoding="utf-8"))
+    out: dict[str, dict[str, str]] = {}
+    for key, ep in bundles.items():
+        out[key] = {}
+        script_path = root / key / "script.json"
+        context_path = root / key / "context.json"
+        if not (script_path.is_file() and context_path.is_file()):
+            continue
+        try:
+            script = script_from_dict(json.loads(script_path.read_text(encoding="utf-8")))
+            context = json.loads(context_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+        issues = check_script(script, ep, context, forbidden, topic_words=topic_words_for(key))
+        for card in script.cards:
+            body = card.body.strip()
+            if body and issues.get(card.channel_id) == []:
+                out[key][card.channel_id] = strip_contacts(body)
+    return out
 
 
 def _write_atomic(files: Files, out_dir: Path) -> None:
@@ -521,6 +578,7 @@ def main(argv: list[str] | None = None) -> int:
     bundles, missing = load_bundles(cache_dir() / "episodes", episodes)
     if missing:
         print(f"건너뜀: 편 자료 묶음이 없는 편 {len(missing)}개")
+    intros = load_intros(cache_dir() / "episodes", bundles)
     ranking_public = bool(site_cfg.get("ranking_public", False))
     out_dir = cache_dir() / "site"
     with Store(db_path) as store:
@@ -532,6 +590,7 @@ def main(argv: list[str] | None = None) -> int:
             ranking_public=ranking_public,
             bundles=bundles,
             now=datetime.now(UTC).strftime(TIME_FORMAT),
+            intros=intros,
         )
         problems = publish_site(files, store, allowed, ranking_public, None if args.dry_run else out_dir)
     if problems:

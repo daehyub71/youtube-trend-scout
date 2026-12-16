@@ -160,7 +160,7 @@ def store(tmp_path: pathlib.Path) -> Store:
 
 
 def test_episode_build_uses_only_targets_and_ranks_by_average(store: Store) -> None:
-    """대상 채널만 받아 평균 조회수 순으로 세운다. 대상 아닌 채널은 어떤 호출에도 나오지 않는다."""
+    """대상 채널만 받아 총 조회수 순으로 세운다. 대상 아닌 채널은 어떤 호출에도 나오지 않는다."""
     fake = FakeYouTube()
     fake.add_channel(CH_A, "가짜 가", 100, _simple(CH_A, 1000, "a"))
     fake.add_channel(CH_B, "가짜 나", 100, _simple(CH_B, 3000, "b"))
@@ -327,6 +327,7 @@ def _ch(rank: int, cid: str, avg: int, subs: int, last: str) -> EpisodeChannel:
         long_count=0,
         short_count=0,
         avg_views_recent=avg,
+        total_views_recent=avg,  # 테스트 자료: 합계는 평균과 같은 값으로 둔다
         n_used=1,
         recent_video_ids=["v"],
         efficiency=None,
@@ -377,13 +378,13 @@ def test_episode_diff_reports_rank_avg_subs_new_gone_and_inactive() -> None:
     text = "\n".join(lines)
 
     assert any("순위 변동" in x and "가짜 B" in x and "2위 → 1위" in x for x in lines)
-    assert any("평균 조회수" in x and "가짜 B" in x and "+22" in x for x in lines)
+    assert any("총 조회수" in x and "가짜 B" in x and "+22" in x for x in lines)
     assert any("구독자 변화" in x and "가짜 B" in x for x in lines)
     assert any("새로 들어온 채널" in x and "가짜 D" in x for x in lines)
     assert any("빠진 채널" in x and "가짜 C" in x for x in lines)
     assert any("활동 중단 의심" in x and "가짜 D" in x for x in lines)
     assert "가짜 A" in text  # 순위만 바뀐 A 는 변동 줄에 나온다
-    assert not any("평균 조회수" in x and "가짜 A" in x for x in lines)
+    assert not any("총 조회수" in x and "가짜 A" in x for x in lines)
 
 
 def test_episode_main_unknown_episode_returns_error(capsys: pytest.CaptureFixture[str]) -> None:

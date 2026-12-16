@@ -7,14 +7,14 @@ import { compactCount } from "@/lib/format";
 import type { ChannelSummary } from "@/lib/types";
 
 /**
- * 채널 한 줄. 순위 · 최근 10편 평균은 자료에 그 키가 있을 때만 그린다(수락 전에는 키가 없다).
+ * 채널 한 줄. 순위 · 최근 10편 총 조회수는 자료에 그 키가 있을 때만 그린다(수락 전에는 키가 없다).
  *
  * @param props.channel 채널 요약.
  * @param props.compact 휴대폰 · 좁은 칸용: 소개 · 미리보기 그림을 뺀다.
  */
 export function ChannelRow({ channel, compact = false }: { channel: ChannelSummary; compact?: boolean }) {
   const hasRank = channel.rank !== undefined;
-  const hasAvg = channel.avg_views_recent !== undefined;
+  const hasTotal = channel.total_views_recent !== undefined;
   const latest = channel.latest_video;
 
   return (
@@ -35,10 +35,10 @@ export function ChannelRow({ channel, compact = false }: { channel: ChannelSumma
           </span>
         </div>
       </div>
-      {hasAvg ? (
+      {hasTotal ? (
         <div className="shrink-0 text-right">
-          <p className="text-xs text-muted">최근 10편 평균</p>
-          <p className="tnum font-bold text-ink">{compactCount(channel.avg_views_recent as number)}회</p>
+          <p className="text-xs text-muted">최근 10편 총 조회수</p>
+          <p className="tnum font-bold text-ink">{compactCount(channel.total_views_recent as number)}회</p>
         </div>
       ) : null}
       {!compact && latest ? (

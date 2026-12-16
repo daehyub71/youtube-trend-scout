@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { EpisodeView } from "@/components/episode/EpisodeView";
 import { getEpisode, getSite } from "@/lib/data";
+import { compactCount } from "@/lib/format";
 import { rankedEpisode } from "@/lib/fixtures-ranked";
 import type { EpisodeFile, SiteIndex } from "@/lib/types";
 
@@ -33,7 +34,7 @@ describe("편 페이지 · 수락 전 모드", () => {
     expect(screen.getByText("순위 공개 준비 중")).toBeInTheDocument();
     expect(screen.getByRole("note")).toHaveTextContent("순위는 데이터 정책 확인 뒤 공개됩니다");
     expect(bareNumerals(container)).toEqual([]);
-    expect(screen.queryByText("최근 10편 평균")).not.toBeInTheDocument();
+    expect(screen.queryByText("최근 10편 총 조회수")).not.toBeInTheDocument();
     expect(screen.queryByText("TOP10")).not.toBeInTheDocument();
   });
 
@@ -51,7 +52,7 @@ describe("편 페이지 · 수락 전 모드", () => {
   it("수락 전 모드는 순위 키가 자료에 있어도 순위를 그리지 않는다", () => {
     const { container } = render(<EpisodeView site={site} episode={rankedEpisode(episode)} />);
     expect(bareNumerals(container)).toEqual([]);
-    expect(screen.queryByText("최근 10편 평균")).not.toBeInTheDocument();
+    expect(screen.queryByText("최근 10편 총 조회수")).not.toBeInTheDocument();
     expect(screen.queryByText(/차이가 5% 안/)).not.toBeInTheDocument();
   });
 
@@ -104,11 +105,13 @@ describe("편 페이지 · 수락 뒤 모드", () => {
     expect(screen.queryByText(/차이가 5% 안/)).not.toBeInTheDocument();
   });
 
-  it("집계 표 펼침에 순위 · 채널 · 평균 · 구독자 열이 있다", () => {
+  it("집계 표 펼침에 순위 · 채널 · 총 조회수 · 구독자 열이 있다", () => {
     const { site, episode } = rankedSetup();
     render(<EpisodeView site={site} episode={episode} />);
     const table = screen.getByRole("table");
-    expect(within(table).getByRole("columnheader", { name: "최근 10편 평균" })).toBeInTheDocument();
+    expect(within(table).getByRole("columnheader", { name: "최근 10편 총 조회수" })).toBeInTheDocument();
     expect(within(table).getByRole("columnheader", { name: "구독자" })).toBeInTheDocument();
+    const top = episode.channels.find((c) => c.rank === 1) as NonNullable<(typeof episode.channels)[number]>;
+    expect(within(table).getByText(`${compactCount(top.total_views_recent as number)}회`)).toBeInTheDocument();
   });
 });

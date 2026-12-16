@@ -8,6 +8,7 @@ export const SITE_SCHEMA = "site/1";
 export const RANKING_ONLY_KEYS = [
   "rank",
   "avg_views_recent",
+  "total_views_recent",
   "n_used",
   "close_call_with",
   "efficiency",
@@ -87,6 +88,7 @@ export interface ChannelSummary {
   // ── 수락 뒤에만 ──
   rank?: number;
   avg_views_recent?: number;
+  total_views_recent?: number;
   n_used?: number;
   close_call_with?: string[];
   upload_interval_days?: number;
@@ -128,6 +130,8 @@ export interface SeriesPoint {
 export interface EpisodeRef {
   key: string;
   title: string;
+  /** 검사 게이트를 통과한 대본 카드의 소개 글(없으면 키 없음). */
+  intro?: string;
 }
 
 export interface ChannelFile extends ChannelSummary {

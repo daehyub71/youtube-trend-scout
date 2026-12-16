@@ -80,6 +80,7 @@ class ChannelMetrics:
     asof: str  # 집계 시각 ISO 8601
     avg_views_recent: int | None  # 최근 일반 영상 n편 평균 조회수, 일반 영상이 없으면 None
     n_used: int  # 평균에 쓴 편 수(최대 10)
+    total_views_recent: int | None = None  # 최근 일반 영상 n편 총 조회수(합계, 순위 기준), 없으면 None
     video_ids: list[str] = field(default_factory=list)  # 평균에 쓴 영상, 최근순
     efficiency: float | None = None  # 평균 조회수 ÷ 구독자
     upload_interval_days: float | None = None  # 평균에 쓴 영상들의 공개 간격 평균

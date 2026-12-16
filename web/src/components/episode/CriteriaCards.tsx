@@ -8,7 +8,7 @@ import type { EpisodeCriteria } from "@/lib/types";
  */
 export function CriteriaCards({ criteria, asofText }: { criteria: EpisodeCriteria; asofText: string }) {
   const cards = [
-    { title: "선정 기준", body: criteria.metric, sub: `제외: ${criteria.exclude}` },
+    { title: "선정 기준", body: criteria.metric, sub: criteria.exclude },
     { title: "대상", body: criteria.target, sub: "본인 표현 기준" },
     { title: "집계", body: `${asofText} 집계`, sub: "자체 집계 · 공식 순위 아님" },
   ];

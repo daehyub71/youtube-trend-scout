@@ -13,7 +13,7 @@ from pipeline.writer import build_prompt, parse_answer, write_cards
 
 IDS = ["UC" + c * 22 for c in "ABC"]
 FORBIDDEN: dict[str, list[str]] = {"appearance": ["예쁜"], "claims": ["1위"]}
-TAIL = "처음 걷는 분들도 따라 하기 좋은 산행 기록을 꾸준히 올리고 있어서 자주 찾게 되는 채널입니다."
+TAIL = "처음 걷는 분들도 따라 하기 좋은 산행 기록을 꾸준히 올리고 있어서 자주 찾게 되는 채널입니다. 코스 정보와 준비물을 차분하게 정리해 주는 편이라 주말에 처음 산을 찾는 사람이 참고하기에 좋은 기록이 많고, 장비와 날씨 정보도 함께 적어 두어 산행 전에 미리 확인하기 편합니다."
 OK = {"features": ["가짜특징", "테스트태그", "예시표현"], "body": "가짜 소개 문장입니다. 두 번째 문장입니다. " + TAIL, "recommend": "산 길을 걷고 싶다면 보기 좋습니다."}
 CTX = {
     cid: {"description": "1박 2일 산행", "video_titles": ["북한산 「능선 종주」 완주"]} for cid in IDS
@@ -34,6 +34,7 @@ def _ch(rank: int, cid: str) -> EpisodeChannel:
         long_count=2,
         short_count=1,
         avg_views_recent=5,
+        total_views_recent=5,  # 테스트 자료: 합계는 평균과 같은 값으로 둔다
         n_used=2,
         recent_video_ids=["x"],
         efficiency=0.5,
@@ -52,7 +53,7 @@ EP = Episode(
     key="hiking-female",
     title="가짜 테스트 편",
     asof="2026-12-15T00:00:00Z",
-    criteria={"metric": "평균 조회수", "exclude": "쇼츠"},
+    criteria={"metric": "총 조회수", "exclude": "쇼츠"},
     channels=[_ch(1, IDS[0]), _ch(2, IDS[1]), _ch(3, IDS[2])],
 )
 
@@ -67,6 +68,7 @@ def test_writer_prompt_has_rules_channels_and_json_format() -> None:
     assert "북한산 「능선 종주」 완주" in prompt
     assert IDS[0] in prompt
     assert '"features"' in prompt and '"recommend"' in prompt
+    assert "소개 글: 150~300자, 3~4문장" in prompt
 
 
 def test_writer_parse_answer_handles_code_fence_and_chatter() -> None:
@@ -158,7 +160,7 @@ def test_writer_main_reuse_keeps_text_without_gemini(
         raise AssertionError("Gemini 를 부르면 안 된다")
 
     monkeypatch.setattr(writer, "gemini_web", boom)
-    # 짧은 소개(60자 미만)라 기준 미달 → 파일은 저장하고 종료 코드 2
+    # 짧은 소개(150자 미만)라 기준 미달 → 파일은 저장하고 종료 코드 2
     assert writer.main(["--episode", example["key"], "--reuse"]) == 2
     out = json.loads((folder / "script.json").read_text(encoding="utf-8"))
     assert all("손으로 고친 소개입니다." in card["body"] for card in out["cards"])

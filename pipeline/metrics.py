@@ -79,6 +79,7 @@ def compute_metrics(
     used = regular[:n]
 
     avg: int | None = round(sum(v.views for v in used) / len(used)) if used else None
+    total: int | None = sum(v.views for v in used) if used else None
 
     efficiency: float | None = None
     if avg is not None and stats.subscribers:
@@ -100,6 +101,7 @@ def compute_metrics(
         asof=asof,
         avg_views_recent=avg,
         n_used=len(used),
+        total_views_recent=total,
         video_ids=[v.video_id for v in used],
         efficiency=efficiency,
         upload_interval_days=interval,
@@ -231,7 +233,7 @@ def topic_long_count(
 
 
 def rank(metrics: list[ChannelMetrics]) -> list[ChannelMetrics]:
-    """평균 조회수 내림차순으로 순위를 매긴다. None 은 맨 뒤, 같으면 channel_id 오름차순.
+    """최근 일반 영상 총 조회수(합계) 내림차순으로 순위를 매긴다. None 은 맨 뒤, 같으면 channel_id 오름차순.
 
     Args:
         metrics: 채널 지표 목록.
@@ -242,8 +244,8 @@ def rank(metrics: list[ChannelMetrics]) -> list[ChannelMetrics]:
     return sorted(
         metrics,
         key=lambda m: (
-            m.avg_views_recent is None,
-            -(m.avg_views_recent or 0),
+            m.total_views_recent is None,
+            -(m.total_views_recent or 0),
             m.channel_id,
         ),
     )
@@ -261,9 +263,9 @@ def close_calls(ranked: list[ChannelMetrics], ratio: float = 0.05) -> list[tuple
     """
     pairs: list[tuple[str, str]] = []
     for upper, lower in itertools.pairwise(ranked):
-        if upper.avg_views_recent is None or lower.avg_views_recent is None:
+        if upper.total_views_recent is None or lower.total_views_recent is None:
             continue
-        diff = upper.avg_views_recent - lower.avg_views_recent
-        if diff <= ratio * upper.avg_views_recent:
+        diff = upper.total_views_recent - lower.total_views_recent
+        if diff <= ratio * upper.total_views_recent:
             pairs.append((upper.channel_id, lower.channel_id))
     return pairs

@@ -20,9 +20,9 @@ describe("주제 목록", () => {
     params.q = "";
   });
 
-  it("28개 주제 카드를 그린다", () => {
+  it("27개 주제 카드를 그린다", () => {
     const { container } = render(TopicsPage());
-    expect(container.querySelectorAll("article")).toHaveLength(28);
+    expect(container.querySelectorAll("article")).toHaveLength(27);
   });
 
   it("q 값으로 주제 이름을 거른다", () => {

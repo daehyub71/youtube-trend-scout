@@ -8,11 +8,11 @@ import { getChannel, getEpisode, getSite, getTopic, listChannelIds, listEpisodeK
 const FIXTURES = path.resolve(process.cwd(), "fixtures");
 
 describe("데이터 로더 (fixtures)", () => {
-  it("사이트 색인: 수락 전 모드, 주제 28개, 편 1개", () => {
+  it("사이트 색인: 수락 전 모드, 주제 27개, 편 1개", () => {
     const site = getSite(FIXTURES);
     expect(site.schema).toBe("site/1");
     expect(site.ranking_public).toBe(false);
-    expect(site.topics).toHaveLength(28);
+    expect(site.topics).toHaveLength(27);
     expect(site.episodes.map((e) => e.key)).toEqual(["hiking-longform"]);
   });
 

@@ -43,7 +43,8 @@ class EpisodeChannel:
     video_count: int  # API 의 공개 영상 수(쇼츠 포함)
     long_count: int  # 전체 업로드 중 일반 영상 수
     short_count: int  # 전체 업로드 중 쇼츠 수
-    avg_views_recent: int  # 순위 기준: 최근 공개 일반 영상 n_used 편 평균 조회수
+    avg_views_recent: int  # 최근 공개 일반 영상 n_used 편 평균 조회수(참고 칸, 순위 기준 아님)
+    total_views_recent: int  # 순위 기준: 최근 공개 일반 영상 n_used 편 총 조회수(합계)
     n_used: int
     recent_video_ids: list[str]
     efficiency: float | None  # 평균 ÷ 구독자

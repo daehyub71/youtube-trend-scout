@@ -22,7 +22,7 @@ describe("홈", () => {
 
   it("수락 전에는 순위 숫자를 그리지 않는다", () => {
     render(HomePage());
-    expect(screen.queryByText("최근 10편 평균")).not.toBeInTheDocument();
+    expect(screen.queryByText("최근 10편 총 조회수")).not.toBeInTheDocument();
   });
 
   it("활성 주제 자료에 있는 조건 칩만 주제 화면 링크로 그린다", () => {
@@ -35,7 +35,7 @@ describe("홈", () => {
 
   it("주제 둘러보기는 분야별 칸을 그리고 전체 링크를 보인다", () => {
     render(HomePage());
-    expect(screen.getByRole("link", { name: /28개 전체/ })).toHaveAttribute("href", expect.stringMatching(/^\/topics\/?$/));
+    expect(screen.getByRole("link", { name: /27개 전체/ })).toHaveAttribute("href", expect.stringMatching(/^\/topics\/?$/));
   });
 
   it("새로 뜨는 주제는 빈 상태 문구만 보이고 주간 리포트는 준비 중 링크로 간다", () => {

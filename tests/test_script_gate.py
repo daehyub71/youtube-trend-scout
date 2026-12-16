@@ -31,7 +31,7 @@ FORBIDDEN: dict[str, list[str]] = {
 REAL_FORBIDDEN: dict[str, list[str]] = json.loads(
     (Path(__file__).resolve().parents[1] / "config" / "forbidden_words.json").read_text(encoding="utf-8")
 )
-TAIL = "처음 걷는 분들도 따라 하기 좋은 산행 기록을 꾸준히 올리고 있어서 자주 찾게 되는 채널입니다."
+TAIL = "처음 걷는 분들도 따라 하기 좋은 산행 기록을 꾸준히 올리고 있어서 자주 찾게 되는 채널입니다. 코스 정보와 준비물을 차분하게 정리해 주는 편이라 주말에 처음 산을 찾는 사람이 참고하기에 좋은 기록이 많고, 장비와 날씨 정보도 함께 적어 두어 산행 전에 미리 확인하기 편합니다."
 OK_BODY = "가짜 소개 문장입니다. 두 번째 문장입니다. " + TAIL
 OK_REC = "산 길을 천천히 걷고 싶다면 보기 좋습니다."
 
@@ -53,6 +53,7 @@ def _ch(rank: int, cid: str, title: str, attrs: list[PublicTag] | None = None) -
         long_count=1,
         short_count=0,
         avg_views_recent=1,
+        total_views_recent=1,  # 테스트 자료: 합계는 평균과 같은 값으로 둔다
         n_used=1,
         recent_video_ids=[],
         efficiency=None,
@@ -164,11 +165,23 @@ def test_gate_features_count_length_unique(features: list[str], expected_fragmen
     assert any(expected_fragment in p for p in problems)
 
 
+def _body_of(sentences: int, length: int) -> str:
+    """문장 수 sentences 개 · 전체 length 자인 소개 글(문장은 「입니다.」로 끝난다)."""
+    rest = " ".join(["나입니다."] * (sentences - 1))
+    head_len = length - len(rest) - (1 if rest else 0)
+    head = "가" * (head_len - 4) + "입니다."
+    return head + (" " + rest if rest else "")
+
+
 def test_gate_body_length_and_sentence_count() -> None:
-    """⑤ 소개는 60~200자, 2~3문장."""
+    """⑤ 소개는 150~300자, 3~4문장. 경계: 149자 실패 · 150자 통과 · 2문장 실패 · 5문장 실패."""
+    assert _check(_card(body=_body_of(3, 150))) == []
+    assert _check(_card(body=_body_of(3, 300))) == []
+    assert any("body 길이" in p for p in _check(_card(body=_body_of(3, 149))))
+    assert any("body 길이" in p for p in _check(_card(body=_body_of(3, 301))))
+    assert any("body 문장 수" in p for p in _check(_card(body=_body_of(2, 200))))
+    assert any("body 문장 수" in p for p in _check(_card(body=_body_of(5, 200))))
     assert any("body" in p for p in _check(_card(body="짧은 소개입니다.")))
-    one_long = "가" * 70 + "입니다."
-    assert any("body" in p for p in _check(_card(body=one_long)))
 
 
 def test_gate_recommend_form_and_length() -> None:
@@ -186,7 +199,7 @@ def test_gate_quoted_title_must_exist_in_context() -> None:
 
 
 def test_gate_check_script_flags_cards_and_reading_length() -> None:
-    """check_script: 채널별 문제 목록 + 낭독 길이(250~380자) 검사."""
+    """check_script: 채널별 문제 목록 + 낭독 길이(300~540자) 검사."""
     ep = Episode(
         schema=EPISODE_SCHEMA,
         key="k",
@@ -300,10 +313,10 @@ def test_gate_own_name_with_number_syllables_is_allowed() -> None:
     assert not any("백만" in p for p in problems)
 
 
-RESERVE = [_ch(11, IDS[2], "가짜 산타은지 FakeEunji")]
+RESERVE = [_ch(11, IDS[2], "가짜 숲길하랑 FakeHarang")]
 
 
-@pytest.mark.parametrize("phrase", ["가짜 산타 은지 이야기입니다.", "FakeEunji 채널을 보세요.", "산타은지 채널도 좋습니다."])
+@pytest.mark.parametrize("phrase", ["가짜 숲길 하랑 이야기입니다.", "FakeHarang 채널을 보세요.", "숲길하랑 채널도 좋습니다."])
 def test_gate_reserve_channel_name_variants_are_flagged(phrase: str) -> None:
     """④ 예비 채널(reserve) 이름의 공백 변형 · 라틴 꼬리 · 3글자 이상 토막도 다른 채널 이름."""
     problems = check_card(_card(body=phrase + " " + TAIL), A, [A, B], CTX, FORBIDDEN, reserve=RESERVE)
@@ -423,3 +436,30 @@ def test_gate_other_name_still_catches_long_korean_and_latin_tokens() -> None:
 def test_gate_display_name_drops_trailing_period() -> None:
     """채널 이름 끝의 마침표는 낭독 이름에서 뗀다(「…입니다.입니다」 방지)."""
     assert display_name("가짜오늘도밖입니다.") == "가짜오늘도밖입니다"
+
+
+def test_gate_other_name_skips_topic_word_token() -> None:
+    """다른 채널 제목의 토막이 주제 낱말(topic_words)과 같으면 다른 채널 이름으로 보지 않는다."""
+    other = _ch(2, IDS[1], "가짜원 바이브코딩")
+    body = "바이브코딩으로 앱을 만드는 기록을 담습니다. 두 번째 문장입니다."
+    problems = check_card(_card(body=body), A, [A, other], CTX, FORBIDDEN, topic_words=["바이브코딩"])
+    assert not any("다른 채널 이름" in p for p in problems)
+    # 공백 뺀 전체 표시 이름은 주제 낱말과 상관없이 여전히 잡는다
+    spaced = "가짜원바이브코딩을 소개합니다. 두 번째 문장입니다."
+    problems = check_card(_card(body=spaced), A, [A, other], CTX, FORBIDDEN, topic_words=["바이브코딩"])
+    assert any("다른 채널 이름" in p for p in problems)
+
+
+@pytest.mark.parametrize(
+    ("other_title", "phrase"),
+    [
+        ("가짜 GPT Lab", "가짜gpt lab 채널"),
+        ("가짜 GPT Lab", "가짜 GPT LAB 채널"),
+        ("가짜등산 TV", "가짜등산tv 영상"),
+    ],
+)
+def test_gate_other_full_name_with_latin_capitals_is_flagged(other_title: str, phrase: str) -> None:
+    """다른 채널 전체 이름(공백 뺌)은 대소문자와 무관하게 본문에서 잡는다(라틴 대문자 포함)."""
+    other = _ch(2, IDS[1], other_title)
+    problems = check_card(_card(body=phrase + " " + TAIL), A, [A, other], CTX, FORBIDDEN)
+    assert any("다른 채널 이름" in p for p in problems)

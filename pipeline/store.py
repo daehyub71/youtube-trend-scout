@@ -10,6 +10,7 @@ import json
 import pathlib
 import sqlite3
 from dataclasses import asdict
+from datetime import datetime, timedelta
 from types import TracebackType
 from typing import Self
 
@@ -97,6 +98,13 @@ CREATE TABLE IF NOT EXISTS topic_exclusions (
     decided_at TEXT NOT NULL,
     PRIMARY KEY (channel_id, topic)
 );
+CREATE TABLE IF NOT EXISTS episode_results (
+    episode_key TEXT NOT NULL,
+    video_id TEXT NOT NULL,
+    recorded_at TEXT NOT NULL,
+    views INTEGER NOT NULL,
+    PRIMARY KEY (episode_key, recorded_at)
+);
 """
 
 _TAG_STATUSES = ("auto", "rejected")
@@ -104,6 +112,8 @@ _ELIGIBILITY_STATUSES = ("target", "skip")
 
 # 30일 롤링 삭제 대상 표(API 자료). metrics 는 가공 값이라 지우지 않는다.
 _PURGE_TABLES = ("channel_snapshots", "video_snapshots")
+# 편 성과(episode_results) 보존 일수.
+PURGE_DAYS = 30
 
 
 class Store:
@@ -302,6 +312,7 @@ class Store:
             asof=str(data["asof"]),
             avg_views_recent=_opt_int(data.get("avg_views_recent")),
             n_used=int(str(data["n_used"])),
+            total_views_recent=_opt_int(data.get("total_views_recent")),
             video_ids=[str(x) for x in _as_list(data.get("video_ids"))],
             efficiency=_opt_float(data.get("efficiency")),
             upload_interval_days=_opt_float(data.get("upload_interval_days")),
@@ -456,6 +467,23 @@ class Store:
             (channel_id, since),
         ).fetchall()
         return [(str(r[0]), None if r[1] is None else int(r[1]), int(r[2])) for r in rows]
+
+    def video_views_at(self, video_id: str, asof: str) -> int | None:
+        """영상의 asof 이하 가장 최근 스냅샷 조회수를 돌려준다.
+
+        Args:
+            video_id: 영상 ID.
+            asof: 기준 시각 ISO 8601 UTC(…Z).
+
+        Returns:
+            조회수, 기준 시각 이전 기록이 없으면 None.
+        """
+        row = self._conn.execute(
+            "SELECT views FROM video_snapshots WHERE video_id = ? AND taken_at <= ? "
+            "ORDER BY taken_at DESC LIMIT 1",
+            (video_id, asof),
+        ).fetchone()
+        return None if row is None else int(row[0])
 
     def latest_video_snapshots(self, channel_id: str) -> list[VideoStats]:
         """채널 영상마다 가장 최근 스냅샷 한 줄씩을 돌려준다.
@@ -729,6 +757,48 @@ class Store:
             removed[table] = cur.rowcount
         self._conn.commit()
         return removed
+
+    def record_episode_result(self, episode_key: str, video_id: str, views: int, now: str) -> None:
+        """편 성과(영상 조회수)를 한 줄 넣는다(F33).
+
+        같은 편의 30일보다 오래된 줄은 지운다. 최신 1줄은 나이와 상관없이 남긴다.
+
+        Args:
+            episode_key: 편 키(episodes.json 의 키).
+            video_id: 편 영상 id.
+            views: 기록 시점 조회수.
+            now: 기록 시각 ISO 8601 (UTC, …Z).
+        """
+        self._conn.execute(
+            "INSERT OR REPLACE INTO episode_results (episode_key, video_id, recorded_at, views) "
+            "VALUES (?, ?, ?, ?)",
+            (episode_key, video_id, now, views),
+        )
+        self._conn.execute(
+            "DELETE FROM episode_results WHERE episode_key = ? AND recorded_at < ? "
+            "AND recorded_at <> (SELECT MAX(recorded_at) FROM episode_results WHERE episode_key = ?)",
+            (episode_key, _iso_minus_days(now, PURGE_DAYS), episode_key),
+        )
+        self._conn.commit()
+
+    def latest_episode_results(self) -> dict[str, tuple[int, str, str]]:
+        """편마다 가장 최근 성과를 돌려준다.
+
+        Returns:
+            편 키 → (조회수, 기록 시각, 영상 id).
+        """
+        rows = self._conn.execute(
+            "SELECT e.episode_key, e.views, e.recorded_at, e.video_id FROM episode_results e "
+            "JOIN (SELECT episode_key, MAX(recorded_at) AS latest FROM episode_results "
+            "GROUP BY episode_key) m ON e.episode_key = m.episode_key AND e.recorded_at = m.latest"
+        ).fetchall()
+        return {str(key): (int(views), str(at), str(vid)) for key, views, at, vid in rows}
+
+
+def _iso_minus_days(now: str, days: int) -> str:
+    """UTC ISO 8601 시각에서 days 일을 뺀 같은 모양 문자열을 돌려준다."""
+    moment = datetime.fromisoformat(now) - timedelta(days=days)
+    return moment.strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def _opt_int(value: object) -> int | None:

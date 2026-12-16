@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Fragment } from "react";
 
 import { Avatar } from "@/components/Avatar";
 import { SelfTag } from "@/components/SelfTag";
@@ -96,7 +97,7 @@ export function ChannelView({ site, channel: raw }: { site: SiteIndex; channel: 
 
         {ranked ? null : (
           <p className="rounded-xl bg-lavender-soft px-4 py-2.5 text-sm text-muted">
-            수락 뒤에만 보이는 칸: 최근 10편 평균 · 속한 편 순위
+            수락 뒤에만 보이는 칸: 최근 10편 총 조회수 · 속한 편 순위
           </p>
         )}
 
@@ -164,9 +165,17 @@ export function ChannelView({ site, channel: raw }: { site: SiteIndex; channel: 
                 <span className="text-sm text-muted">아직 속한 편이 없습니다</span>
               ) : (
                 channel.episodes.map((ep) => (
-                  <Link key={ep.key} href={`/episodes/${ep.key}/`} className="text-sm font-bold text-teal hover:text-ink">
-                    {ep.title} →
-                  </Link>
+                  <Fragment key={ep.key}>
+                    <Link href={`/episodes/${ep.key}/`} className="text-sm font-bold text-teal hover:text-ink">
+                      {ep.title} →
+                    </Link>
+                    {ep.intro ? (
+                      <>
+                        <span className="text-xs text-muted">채널 레이더 소개 · AI로 쓰고 자료 범위 안에서 검사한 글</span>
+                        <p className="text-sm leading-relaxed text-muted">{ep.intro}</p>
+                      </>
+                    ) : null}
+                  </Fragment>
                 ))
               )}
             </div>

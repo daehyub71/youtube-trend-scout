@@ -370,3 +370,30 @@ def test_youtube_fetch_all_upload_ids_empty_when_playlist_missing() -> None:
 
     client, _ = _client(FakeFetch(handler))
     assert client.fetch_all_upload_ids(FAKE_CH) == []
+
+
+def test_youtube_search_recent_video_channels_dedupes_in_order() -> None:
+    """최근 영상 검색은 search.list(type=video, 100유닛)이고, 채널 id 를 중복 없이 순서대로 준다."""
+    other = "UC" + "b" * 22
+
+    def handler(endpoint: str, params: dict[str, list[str]]) -> dict[str, Any]:
+        assert params["type"] == ["video"]
+        assert params["regionCode"] == ["KR"]
+        assert params["relevanceLanguage"] == ["ko"]
+        assert params["publishedAfter"] == ["2026-09-17T00:00:00Z"]
+        assert params["q"] == ["가짜 검색어"]
+        return {
+            "items": [
+                {"id": {"kind": "youtube#video", "videoId": "v1"},
+                 "snippet": {"channelId": FAKE_CH}},
+                {"id": {"kind": "youtube#video", "videoId": "v2"},
+                 "snippet": {"channelId": other}},
+                {"id": {"kind": "youtube#video", "videoId": "v3"},
+                 "snippet": {"channelId": FAKE_CH}},
+            ]
+        }
+
+    client, budget = _client(FakeFetch(handler))
+    got = client.search_recent_video_channels("가짜 검색어", "2026-09-17T00:00:00Z")
+    assert got == [FAKE_CH, other]
+    assert budget.used == 100

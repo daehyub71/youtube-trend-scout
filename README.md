@@ -2,15 +2,17 @@
 
 [한국어](README_KO.md)
 
-Find **rising YouTube channels by topic and creator conditions** — for example *"rising hiking YouTubers who mostly post long videos"* — and turn the same data into **"TOP10" ranking videos** and an **evidence website**.
+Find **rising YouTube channels by topic and creator conditions** — for example *"rising vibe-coding YouTubers"* — and turn the same data into **"TOP10" ranking videos** and an **evidence website**.
 
 > Status: M1–M4 done, M5 (website) in progress. The site currently runs in **"before acceptance" mode**: rankings, averages and other derived metrics are hidden until the YouTube API Services *derived metrics* policy request is accepted.
+
+**Why this exists** — Some channels in topics I care about never show up in my YouTube recommendations, because recommendations lean toward what I have already watched. This project checks, outside the recommendation feed, whether I am missing channels in my areas of interest that YouTube does not suggest to me — by searching topics and conditions directly.
 
 ![Home](docs/images/readme-home.png)
 
 ## Features
 
-- **Topics × conditions** — 28 topics in 7 fields (outdoor, fitness, food, travel, tech/AI, daily life, money). Filter by subscriber range, new channels, long-form focus, and creator attributes.
+- **Topics × conditions** — 27 topics in 7 fields (outdoor, fitness, food, travel, tech/AI, daily life, money). Filter by subscriber range, new channels, long-form focus, and creator attributes.
 - **Self-expressed attributes only** — gender, age and group tags appear only when the creator says so themselves, with the quoted phrase as evidence. No AI inference.
 - **Episode pages** — each TOP10 episode lists its channels (alphabetical before acceptance) with thumbnails loaded from YouTube's servers.
 - **Channel pages** — public subscriber and view counts, a 30-day subscriber series, recent-video views (Chart.js plus the same numbers as a table), popular videos.

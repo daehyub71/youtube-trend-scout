@@ -197,20 +197,11 @@
       "asof": null
     },
     {
-      "key": "vibecoding",
-      "label": "바이브코딩",
-      "field": "tech",
-      "bg": "/topic-bg/vibecoding.jpg",
-      "status": "planned",
-      "channel_count": 0,
-      "asof": null
-    },
-    {
       "key": "ai-tools",
-      "label": "AI 도구 활용",
+      "label": "AI 활용",
       "field": "tech",
       "bg": "/topic-bg/ai-tools.jpg",
-      "status": "planned",
+      "status": "active",
       "channel_count": 0,
       "asof": null
     },
@@ -219,7 +210,7 @@
       "label": "스마트 기기 리뷰",
       "field": "tech",
       "bg": "/topic-bg/gadgets.jpg",
-      "status": "planned",
+      "status": "active",
       "channel_count": 0,
       "asof": null
     },
@@ -290,7 +281,7 @@
   "episodes": [
     {
       "key": "hiking-longform",
-      "title": "요즘 뜨는 등산 유튜버 TOP10 · 긴 영상 중심",
+      "title": "요즘 뜨는 등산 유튜버 TOP10",
       "topic": "hiking",
       "asof": "2026-12-15T06:30:00+09:00",
       "channel_count": 10

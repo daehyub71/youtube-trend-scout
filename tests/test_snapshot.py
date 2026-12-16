@@ -178,7 +178,9 @@ def test_snapshot_run_purges_snapshots_older_than_30_days(tmp_path: pathlib.Path
 
 
 def _metrics(cid: str, avg: int | None) -> ChannelMetrics:
-    return ChannelMetrics(channel_id=cid, asof=ASOF, avg_views_recent=avg, n_used=0 if avg is None else 1)
+    return ChannelMetrics(
+        channel_id=cid, asof=ASOF, avg_views_recent=avg, n_used=0 if avg is None else 1, total_views_recent=avg
+    )
 
 
 def test_snapshot_ranking_table_orders_and_marks_close_calls(tmp_path: pathlib.Path) -> None:

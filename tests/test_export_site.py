@@ -15,7 +15,7 @@ import pytest
 
 from pipeline.api.youtube import _channel_stats
 from pipeline.attributes import SelfTag
-from pipeline.export_site import build_site, load_bundles, main, publish_site
+from pipeline.export_site import build_site, load_bundles, load_intros, main, publish_site
 from pipeline.models import ChannelMetrics, ChannelStats, VideoStats
 from pipeline.publish_check import check_site
 from pipeline.schema import EPISODE_SCHEMA, Episode, EpisodeChannel
@@ -85,7 +85,7 @@ def _add_channel(
     if avg is not None:
         store.save_metrics(
             ChannelMetrics(
-                channel_id=cid, asof=asof, avg_views_recent=avg, n_used=1,
+                channel_id=cid, asof=asof, avg_views_recent=avg, total_views_recent=avg, n_used=1,
                 video_ids=[videos[0].video_id], upload_interval_days=7.0,
                 top_video_id=videos[0].video_id, top_video_views=videos[0].views,
                 last_upload_at="2026-12-10T00:00:00Z", long_count=3, short_count=1,
@@ -100,7 +100,7 @@ def _bundle_channel(cid: str, rank: int, title: str, avg: int) -> EpisodeChannel
     return EpisodeChannel(
         rank=rank, channel_id=cid, title=title, handle="", url="https://www.youtube.com/channel/" + cid,
         subscribers=1000, total_views=50000, video_count=40, long_count=3, short_count=1,
-        avg_views_recent=avg, n_used=1, recent_video_ids=["x"], efficiency=None,
+        avg_views_recent=avg, total_views_recent=avg, n_used=1, recent_video_ids=["x"], efficiency=None,
         upload_interval_days=7.0, top_video=None, first_video_at="2026-01-01T00:00:00Z",
         channel_created_at="2020-01-01T00:00:00Z", last_upload_at="2026-12-10T00:00:00Z",
         eligible_reason="self_tag",
@@ -133,12 +133,14 @@ def world(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> Store:
     return store
 
 
-def _build(store: Store, ranking_public: bool = False) -> tuple[dict[str, Any], dict[str, set[str]]]:
+def _build(
+    store: Store, ranking_public: bool = False, intros: dict[str, dict[str, str]] | None = None
+) -> tuple[dict[str, Any], dict[str, set[str]]]:
     """저장소 · 편 자료 묶음으로 사이트 자료를 만든다."""
     bundles, _missing = load_bundles(pathlib.Path(_cache()) / "episodes", EPISODES)
     return build_site(
         store, episodes=EPISODES, topics=TOPIC_CFG, catalog=CATALOG,
-        ranking_public=ranking_public, bundles=bundles, now=NOW,
+        ranking_public=ranking_public, bundles=bundles, now=NOW, intros=intros,
     )
 
 
@@ -348,3 +350,103 @@ def test_export_site_first_video_only_from_full_upload_list(world: Store) -> Non
     assert files[f"channels/{C}.json"]["first_video_at"] is None
     episode = files[f"episodes/{EP}.json"]
     assert all(c["first_video_at"] == "2026-01-01T00:00:00Z" for c in episode["channels"])
+
+
+INTRO_A = (
+    "산행 기록을 차분하게 올리는 채널입니다. "
+    "처음 걷는 분들도 따라 하기 좋은 코스를 자세히 소개하고, 걷기 전 준비물과 날씨 확인 방법, 초보자가 챙기면 좋은 간단한 장비 목록도 함께 알려 줍니다. "
+    "영상마다 걷는 길의 흐름을 천천히 보여 주어 화면만 봐도 산행 분위기를 짐작할 수 있고, 걷는 속도와 쉬는 지점도 함께 보입니다. "
+    "산 아래 마을의 식당 이야기와 긴 산행을 마친 뒤 쉬어 가기 좋은 장소도 종종 정리해 두어 다음 걸음을 차근차근 준비하는 데 실질적인 도움이 됩니다."
+)
+
+
+def _write_episode_material(folder: pathlib.Path, script_cards: list[dict[str, Any]] | None) -> None:
+    """가짜 편 자료(script.json · context.json)를 쓴다. script_cards 가 None 이면 script.json 을 안 쓴다."""
+    context = {
+        "channels": [
+            {"channel_id": A, "description": "산행 기록을 올립니다.", "recent_titles": ["가짜 코스 안내"]},
+            {"channel_id": B, "description": "등산 글입니다.", "recent_titles": ["가짜 산행 일지"]},
+        ],
+        "reserve": [],
+    }
+    (folder / "context.json").write_text(json.dumps(context, ensure_ascii=False), "utf-8")
+    if script_cards is None:
+        return
+    script = {
+        "schema": "script/1",
+        "episode_key": EP,
+        "asof": NOW,
+        "intro": "가짜 도입",
+        "cards": script_cards,
+        "outro": "가짜 마무리",
+    }
+    (folder / "script.json").write_text(json.dumps(script, ensure_ascii=False), "utf-8")
+
+
+def _card_dict(cid: str, rank: int, body: str) -> dict[str, Any]:
+    return {
+        "channel_id": cid,
+        "rank": rank,
+        "features": ["가짜특징", "테스트태그", "예시표현"],
+        "body": body,
+        "numbers": "",
+        "recommend": "산 길을 천천히 걷고 싶다면 보기 좋습니다.",
+    }
+
+
+def test_export_site_intro_only_for_cards_passing_gate(world: Store, tmp_path: pathlib.Path) -> None:
+    """검사 게이트를 통과한 카드의 body 만 intro 로 싣는다. 금지 낱말이 든 카드는 빼고, 나머지는 그대로."""
+    folder = tmp_path / "episodes" / EP
+    _write_episode_material(folder, [
+        _card_dict(A, 1, INTRO_A),
+        _card_dict(B, 2, "외모가 돋보이는 채널입니다. 산행 기록을 차분하게 올립니다."),
+    ])
+    bundles, _ = load_bundles(tmp_path / "episodes", EPISODES)
+    intros = load_intros(tmp_path / "episodes", bundles)
+    assert intros[EP] == {A: INTRO_A}
+
+    files, _ = _build(world, intros=intros)
+    entry_a = next(e for e in files[f"channels/{A}.json"]["episodes"] if e["key"] == EP)
+    entry_b = next(e for e in files[f"channels/{B}.json"]["episodes"] if e["key"] == EP)
+    assert entry_a["intro"] == INTRO_A
+    assert "intro" not in entry_b
+
+
+def test_export_site_intro_absent_without_script(world: Store, tmp_path: pathlib.Path) -> None:
+    """script.json 이 없는 편은 intro 키 자체가 없다."""
+    _write_episode_material(tmp_path / "episodes" / EP, None)
+    bundles, _ = load_bundles(tmp_path / "episodes", EPISODES)
+    intros = load_intros(tmp_path / "episodes", bundles)
+    files, _ = _build(world, intros=intros)
+    entry_a = next(e for e in files[f"channels/{A}.json"]["episodes"] if e["key"] == EP)
+    assert "intro" not in entry_a
+    assert "key" in entry_a and "title" in entry_a
+
+
+def test_export_site_intro_strips_contacts(world: Store, tmp_path: pathlib.Path) -> None:
+    """intro 에 든 이메일은 공개 전에 지운다."""
+    folder = tmp_path / "episodes" / EP
+    _write_episode_material(folder, [_card_dict(A, 1, INTRO_A + " 문의 " + EMAIL)])
+    bundles, _ = load_bundles(tmp_path / "episodes", EPISODES)
+    intros = load_intros(tmp_path / "episodes", bundles)
+    assert EMAIL not in intros[EP][A]
+
+
+def test_export_site_each_episode_target_uses_own_conditions(world: Store, tmp_path: pathlib.Path) -> None:
+    """각 편의 criteria.target 은 그 편의 conditions_text 를 쓴다(마지막 편 설정이 섞이지 않는다)."""
+    ep2 = "fake-episode-two"
+    folder2 = tmp_path / "episodes" / ep2
+    folder2.mkdir(parents=True)
+    src = (tmp_path / "episodes" / EP / "episode.json").read_text(encoding="utf-8")
+    (folder2 / "episode.json").write_text(src.replace(f'"{EP}"', f'"{ep2}"'), encoding="utf-8")
+    episodes: dict[str, Any] = {
+        EP: {"topic": "hiking", "title": "가짜 편 하나", "conditions_text": "가짜 조건 하나", "active_days": 90},
+        ep2: {"topic": "hiking", "title": "가짜 편 둘", "conditions_text": "가짜 조건 둘", "active_days": 90},
+    }
+    bundles, _missing = load_bundles(pathlib.Path(_cache()) / "episodes", episodes)
+    files, _allowed = build_site(
+        world, episodes=episodes, topics=TOPIC_CFG, catalog=CATALOG,
+        ranking_public=False, bundles=bundles, now=NOW, intros=None,
+    )
+    assert files[f"episodes/{EP}.json"]["criteria"]["target"] == "가짜 조건 하나"
+    assert files[f"episodes/{ep2}.json"]["criteria"]["target"] == "가짜 조건 둘"

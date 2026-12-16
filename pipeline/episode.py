@@ -7,6 +7,7 @@ EpisodeChannel 을 채운다. 공개 자료(episode.json)와 비공개 재료(co
 from __future__ import annotations
 
 import argparse
+import dataclasses
 import json
 import os
 from datetime import UTC, datetime
@@ -30,8 +31,8 @@ from pipeline.store import Store
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 UPLOAD_CAP = 2000  # 채널당 업로드 · 긴 영상 목록을 읽는 상한(넘으면 truncated)
 CHANNEL_URL_PREFIX = "https://www.youtube.com/channel/"
-CRITERIA_METRIC = "최근 공개 일반 영상 10편 평균 조회수"
-CRITERIA_EXCLUDE = "쇼츠 · 라이브 제외"
+CRITERIA_METRIC = "최근 공개 일반 영상 10편 총 조회수"
+CRITERIA_EXCLUDE = "쇼츠 · 진행 중 라이브 제외, 지난 방송 포함"
 CRITERIA_SOURCE = "YouTube Data API 수치로 자체 집계(YouTube 공식 순위 아님)"
 CRITERIA_FALLBACK = "본인 표현 또는 운영자 확인"
 INACTIVE_DAYS = 90
@@ -105,6 +106,7 @@ def _public_row(
         long_count=full.long_count,
         short_count=full.short_count,
         avg_views_recent=int(metrics.avg_views_recent or 0),
+        total_views_recent=int(metrics.total_views_recent or 0),
         n_used=metrics.n_used,
         recent_video_ids=list(metrics.video_ids),
         efficiency=metrics.efficiency,
@@ -175,7 +177,7 @@ def build_episode(
         except YouTubeApiError:
             failed.append(stats.channel_id)
             continue
-        if metrics.avg_views_recent is None:
+        if metrics.total_views_recent is None:
             continue
         stats_by_id[stats.channel_id] = stats
         metrics_by_id[stats.channel_id] = metrics
@@ -302,12 +304,12 @@ def diff_episodes(old: Episode, new: Episode) -> list[str]:
             continue
         if oc.rank != nc.rank:
             lines.append(f"순위 변동: {_label(nc)} {oc.rank}위 → {nc.rank}위")
-        if oc.avg_views_recent > 0:
-            change = (nc.avg_views_recent - oc.avg_views_recent) / oc.avg_views_recent
+        if oc.total_views_recent > 0:
+            change = (nc.total_views_recent - oc.total_views_recent) / oc.total_views_recent
             if abs(change) > CHANGE_RATIO:
                 lines.append(
-                    f"평균 조회수 {change * 100:+.1f}%: {_label(nc)} "
-                    f"{oc.avg_views_recent:,} → {nc.avg_views_recent:,}"
+                    f"총 조회수 {change * 100:+.1f}%: {_label(nc)} "
+                    f"{oc.total_views_recent:,} → {nc.total_views_recent:,}"
                 )
         if oc.subscribers != nc.subscribers:
             lines.append(
@@ -330,6 +332,104 @@ def diff_episodes(old: Episode, new: Episode) -> list[str]:
     return lines
 
 
+def fill_total_episode(store: Store, ep: Episode) -> tuple[Episode, list[str]]:
+    """편 자료의 줄마다 총 조회수 칸을 저장소 스냅샷 합계로 채운다(기존 자료 보정).
+
+    각 영상은 편 asof 이하 가장 최근 스냅샷 조회수를 쓴다. 영상 하나라도 기록이 없으면
+    그 채널은 ``avg_views_recent * n_used`` 로 채우고 경고한다. 합계와 평균 × 편수의 차이가
+    편수보다 크면 경고한다. 총 조회수 순서가 바뀌면 순위 · 가까운 순위를 다시 매긴다.
+
+    Args:
+        store: 저장소.
+        ep: 편 자료(옛 형식이어도 된다).
+
+    Returns:
+        (새 편 자료, 경고 문구 목록). 새 편 자료의 metric 은 새 기준 문구다.
+    """
+    warnings: list[str] = []
+
+    def fill(ch: EpisodeChannel) -> EpisodeChannel:
+        approx = ch.avg_views_recent * ch.n_used
+        views: list[int] = []
+        missing = 0
+        for vid in ch.recent_video_ids:
+            found = store.video_views_at(vid, ep.asof)
+            if found is None:
+                missing += 1
+            else:
+                views.append(found)
+        if missing or not ch.recent_video_ids:
+            warnings.append(f"기록 없는 영상 {missing}편: {_label(ch)} — 평균 × 편수로 채움")
+            total = approx
+        else:
+            total = sum(views)
+            if abs(total - approx) > ch.n_used:
+                warnings.append(
+                    f"합계와 평균 × 편수 차이가 큼: {_label(ch)} 합계 {total:,} · 평균×편수 {approx:,}"
+                )
+        return dataclasses.replace(ch, total_views_recent=int(total))
+
+    everyone = sorted(
+        [fill(c) for c in ep.channels + ep.reserve],
+        key=lambda c: (-c.total_views_recent, c.channel_id),
+    )
+    if [c.channel_id for c in everyone] != [c.channel_id for c in ep.channels + ep.reserve]:
+        warnings.append("총 조회수 순서가 바뀌어 순위를 다시 매겼다")
+    close = _close_partners(everyone)
+    rebuilt = [
+        dataclasses.replace(c, rank=pos, close_call_with=close.get(c.channel_id, []))
+        for pos, c in enumerate(everyone, start=1)
+    ]
+    split = len(ep.channels)
+    new_ep = dataclasses.replace(
+        ep,
+        criteria={**ep.criteria, "metric": CRITERIA_METRIC},
+        channels=rebuilt[:split],
+        reserve=rebuilt[split:],
+    )
+    return new_ep, warnings
+
+
+def _close_partners(rows: list[EpisodeChannel]) -> dict[str, list[str]]:
+    """총 조회수 기준으로 이웃한 가까운 순위 채널 목록을 만든다."""
+    metrics = [
+        ChannelMetrics(
+            channel_id=c.channel_id,
+            asof="",
+            avg_views_recent=c.avg_views_recent,
+            n_used=c.n_used,
+            total_views_recent=c.total_views_recent,
+        )
+        for c in rows
+    ]
+    partners: dict[str, list[str]] = {}
+    for upper, lower in close_calls(metrics):
+        partners.setdefault(upper, []).append(lower)
+        partners.setdefault(lower, []).append(upper)
+    return partners
+
+
+def _fill_total_main(episode_key: str) -> int:
+    """fill-total 명령 본체: 캐시의 episode.json 을 총 조회수 칸으로 채워 다시 쓴다."""
+    path = cache_dir() / "episodes" / episode_key / "episode.json"
+    if not path.exists():
+        print(f"중단: 편 자료가 없다 {path}")
+        return 1
+    ep = episode_from_dict(json.loads(path.read_text(encoding="utf-8")))
+    with Store() as store:
+        new_ep, warnings = fill_total_episode(store, ep)
+    problems = validate_episode(new_ep)
+    if problems:
+        print("중단: 편 자료 검사 실패: " + "; ".join(problems))
+        return 1
+    for line in warnings:
+        print(f"경고: {line}")
+    path.write_text(json.dumps(episode_to_dict(new_ep), ensure_ascii=False, indent=1), encoding="utf-8")
+    print(f"총 조회수 칸을 채워 저장: {path}")
+    _print_table(new_ep)
+    return 0
+
+
 def _subs_text(value: int | None) -> str:
     return "비공개" if value is None else f"{value:,}"
 
@@ -342,14 +442,14 @@ def _load_config(name: str) -> dict[str, Any]:
 
 def _print_table(ep: Episode) -> None:
     """순위표를 출력한다. 가까운 순위(평균 차이 5% 이내)는 * 로 표시한다."""
-    print("순위 제목 구독자 평균 일반/쇼츠 최고 인기 영상 조회수 첫 영상 날짜 가까운 순위")
+    print("순위 제목 구독자 총조회수 일반/쇼츠 최고 인기 영상 조회수 첫 영상 날짜 가까운 순위")
     for c in ep.channels + ep.reserve:
         subs = _subs_text(c.subscribers)
         top_views = "-" if c.top_video is None else f"{c.top_video.views:,}"
         first = c.first_video_at[:10] or "-"
         close = "*" if c.close_call_with else " "
         print(
-            f"{c.rank:>3} {c.title} {subs} {c.avg_views_recent:,} "
+            f"{c.rank:>3} {c.title} {subs} {c.total_views_recent:,} "
             f"{c.long_count}/{c.short_count} {top_views} {first} {close}"
         )
 
@@ -367,7 +467,13 @@ def main(argv: list[str] | None = None) -> int:
     sub = parser.add_subparsers(dest="command", required=True)
     p_build = sub.add_parser("build", help="편 자료 묶음 만들기(API 호출)")
     p_build.add_argument("--episode", required=True)
+    p_fill = sub.add_parser(
+        "fill-total", help="이미 만든 편 자료에 총 조회수 칸을 저장소 스냅샷으로 채운다(API 호출 없음)"
+    )
+    p_fill.add_argument("--episode", required=True)
     args = parser.parse_args(argv)
+    if args.command == "fill-total":
+        return _fill_total_main(args.episode)
 
     episodes = _load_config("episodes.json")
     topics = _load_config("topics.json")

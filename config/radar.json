@@ -1,0 +1,289 @@
+{
+  "anchor": "hiking",
+  "naver_weeks": 56,
+  "supply_top": 8,
+  "supply_min_subscribers": 10000,
+  "supply_need": 15,
+  "weights": {
+    "naver_momentum": 25,
+    "naver_yoy": 25,
+    "google_momentum": 20,
+    "naver_level": 10,
+    "supply": 20
+  },
+  "topics": {
+    "hiking": {
+      "naver_keywords": [
+        "등산",
+        "산행",
+        "등산코스",
+        "100대명산"
+      ],
+      "google_term": "등산",
+      "supply_query": "등산 브이로그"
+    },
+    "camping": {
+      "naver_keywords": [
+        "캠핑",
+        "차박",
+        "캠핑장",
+        "백패킹"
+      ],
+      "google_term": "캠핑",
+      "supply_query": "캠핑 브이로그"
+    },
+    "running": {
+      "naver_keywords": [
+        "러닝",
+        "마라톤",
+        "러닝크루",
+        "러닝화"
+      ],
+      "google_term": "러닝",
+      "supply_query": "러닝 브이로그"
+    },
+    "cycling": {
+      "naver_keywords": [
+        "자전거",
+        "로드바이크",
+        "자전거 라이딩",
+        "자전거길"
+      ],
+      "google_term": "자전거",
+      "supply_query": "자전거 라이딩 브이로그"
+    },
+    "fishing": {
+      "naver_keywords": [
+        "낚시",
+        "바다낚시",
+        "민물낚시",
+        "선상낚시"
+      ],
+      "google_term": "낚시",
+      "supply_query": "낚시 브이로그"
+    },
+    "home-workout": {
+      "naver_keywords": [
+        "홈트",
+        "헬스",
+        "운동루틴",
+        "맨몸운동"
+      ],
+      "google_term": "홈트",
+      "supply_query": "홈트 운동"
+    },
+    "pilates-yoga": {
+      "naver_keywords": [
+        "필라테스",
+        "요가",
+        "홈필라테스",
+        "요가 스트레칭"
+      ],
+      "google_term": "필라테스",
+      "supply_query": "필라테스 요가"
+    },
+    "golf": {
+      "naver_keywords": [
+        "골프",
+        "골프레슨",
+        "스크린골프",
+        "골프스윙"
+      ],
+      "google_term": "골프",
+      "supply_query": "골프 레슨"
+    },
+    "diet": {
+      "naver_keywords": [
+        "다이어트 식단",
+        "다이어트",
+        "저탄고지",
+        "다이어트 레시피"
+      ],
+      "google_term": "다이어트 식단",
+      "supply_query": "다이어트 식단"
+    },
+    "homecook": {
+      "naver_keywords": [
+        "집밥",
+        "집밥 레시피",
+        "반찬 만들기",
+        "요리 레시피"
+      ],
+      "google_term": "집밥 레시피",
+      "supply_query": "집밥 레시피"
+    },
+    "restaurants": {
+      "naver_keywords": [
+        "맛집",
+        "맛집 추천",
+        "맛집 탐방",
+        "노포 맛집"
+      ],
+      "google_term": "맛집",
+      "supply_query": "맛집 탐방"
+    },
+    "baking": {
+      "naver_keywords": [
+        "베이킹",
+        "디저트 만들기",
+        "홈베이킹",
+        "케이크 만들기"
+      ],
+      "google_term": "베이킹",
+      "supply_query": "홈베이킹"
+    },
+    "drinks": {
+      "naver_keywords": [
+        "혼술",
+        "안주",
+        "술안주 레시피",
+        "하이볼"
+      ],
+      "google_term": "혼술",
+      "supply_query": "혼술 안주"
+    },
+    "travel-korea": {
+      "naver_keywords": [
+        "국내여행",
+        "국내 여행지",
+        "당일치기 여행",
+        "1박2일 여행"
+      ],
+      "google_term": "국내여행",
+      "supply_query": "국내여행 브이로그"
+    },
+    "travel-japan": {
+      "naver_keywords": [
+        "일본여행",
+        "도쿄 여행",
+        "오사카 여행",
+        "후쿠오카 여행"
+      ],
+      "google_term": "일본여행",
+      "supply_query": "일본여행 브이로그"
+    },
+    "travel-sea": {
+      "naver_keywords": [
+        "동남아 여행",
+        "다낭 여행",
+        "방콕 여행",
+        "베트남 여행"
+      ],
+      "google_term": "동남아 여행",
+      "supply_query": "동남아 여행 브이로그"
+    },
+    "travel-europe": {
+      "naver_keywords": [
+        "유럽여행",
+        "세계여행",
+        "배낭여행",
+        "장기여행"
+      ],
+      "google_term": "유럽여행",
+      "supply_query": "세계여행 브이로그"
+    },
+    "month-living": {
+      "naver_keywords": [
+        "한달살기",
+        "제주 한달살기",
+        "해외 한달살기"
+      ],
+      "google_term": "한달살기",
+      "supply_query": "한달살기 브이로그"
+    },
+    "ai-tools": {
+      "naver_keywords": [
+        "AI 활용",
+        "챗GPT 활용",
+        "AI 툴",
+        "생성형 AI",
+        "바이브코딩",
+        "바이브 코딩",
+        "클로드 코드",
+        "커서 AI"
+      ],
+      "google_term": "챗GPT",
+      "supply_query": "AI 활용법"
+    },
+    "gadgets": {
+      "naver_keywords": [
+        "아이폰",
+        "갤럭시",
+        "스마트폰",
+        "태블릿"
+      ],
+      "google_term": "스마트폰",
+      "supply_query": "스마트폰 리뷰"
+    },
+    "dev-life": {
+      "naver_keywords": [
+        "개발자 브이로그",
+        "개발자 취업",
+        "개발자 일상",
+        "코딩 공부"
+      ],
+      "google_term": "개발자",
+      "supply_query": "개발자 브이로그"
+    },
+    "office-vlog": {
+      "naver_keywords": [
+        "직장인 브이로그",
+        "회사원 브이로그",
+        "출근 브이로그",
+        "직장인 일상"
+      ],
+      "google_term": "직장인 브이로그",
+      "supply_query": "직장인 브이로그"
+    },
+    "solo-living": {
+      "naver_keywords": [
+        "자취",
+        "자취 요리",
+        "1인 가구",
+        "자취방"
+      ],
+      "google_term": "자취",
+      "supply_query": "자취 브이로그"
+    },
+    "rural-life": {
+      "naver_keywords": [
+        "귀촌",
+        "귀농",
+        "시골살이",
+        "전원생활"
+      ],
+      "google_term": "귀촌",
+      "supply_query": "시골살이 브이로그"
+    },
+    "interior": {
+      "naver_keywords": [
+        "인테리어",
+        "집 정리",
+        "정리수납",
+        "셀프 인테리어"
+      ],
+      "google_term": "인테리어",
+      "supply_query": "셀프 인테리어"
+    },
+    "money": {
+      "naver_keywords": [
+        "재테크",
+        "절약",
+        "짠테크",
+        "가계부"
+      ],
+      "google_term": "재테크",
+      "supply_query": "재테크 절약"
+    },
+    "senior-life": {
+      "naver_keywords": [
+        "은퇴",
+        "노후준비",
+        "시니어",
+        "은퇴 후 생활"
+      ],
+      "google_term": "노후준비",
+      "supply_query": "은퇴 후 일상"
+    }
+  }
+}

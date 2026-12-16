@@ -88,10 +88,21 @@ function channelFile(i: number): Record<string, unknown> {
     ...base,
     description: "예시 채널 소개입니다. 실제 채널이 아닙니다.",
     topics: ["hiking"],
-    episodes: i < 10 ? [{ key: "hiking-longform", title: "요즘 뜨는 등산 유튜버 TOP10 · 긴 영상 중심" }] : [],
+    episodes: i < 10 ? [episodeRef(i)] : [],
     series,
     recent_videos: recent,
     popular_videos: popular,
+  };
+}
+
+/** 속한 편 줄. 첫 채널만 가짜 소개 글을 붙인다(채널 화면의 편 소개 글 표시 확인용). */
+function episodeRef(i: number): { key: string; title: string; intro?: string } {
+  const base = { key: "hiking-longform", title: "요즘 뜨는 등산 유튜버 TOP10" };
+  if (i !== 0) return base;
+  return {
+    ...base,
+    intro:
+      "예시 채널의 가짜 소개 문장입니다. 혼자 산을 오르며 남긴 짧은 기록을 차분하게 올립니다. 처음 걷는 사람도 따라 할 수 있는 코스를 골라 소개합니다. 실제 채널이 아닙니다.",
   };
 }
 
@@ -114,7 +125,7 @@ async function main(): Promise<void> {
   const episodes = [
     {
       key: "hiking-longform",
-      title: "요즘 뜨는 등산 유튜버 TOP10 · 긴 영상 중심",
+      title: "요즘 뜨는 등산 유튜버 TOP10",
       topic: "hiking",
       asof: ASOF,
       channel_count: 10,
@@ -143,11 +154,11 @@ async function main(): Promise<void> {
   await writeJson(path.join(FIXTURE_DIR, "episodes", "hiking-longform.json"), {
     schema: SCHEMA,
     key: "hiking-longform",
-    title: "요즘 뜨는 등산 유튜버 TOP10 · 긴 영상 중심",
+    title: "요즘 뜨는 등산 유튜버 TOP10",
     topic: "hiking",
     asof: ASOF,
     criteria: {
-      metric: "최근 일반 영상 10편 평균 조회수",
+      metric: "최근 일반 영상 10편 총 조회수",
       exclude: "쇼츠 위주 채널 · 광고성 채널",
       target: "올해 올린 긴 영상 중 등산 영상 10편 이상 · 최근 90일 안에 일반 영상 공개",
     },

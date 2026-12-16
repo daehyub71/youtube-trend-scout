@@ -43,6 +43,7 @@ def _channel(rank: int, cid: str, *, subs: int | None = 23300, top: VideoRef | N
         long_count=40,
         short_count=10,
         avg_views_recent=22400,
+        total_views_recent=22400,  # 테스트 자료: 합계는 평균과 같은 값으로 둔다
         n_used=10,
         recent_video_ids=[],
         efficiency=0.9,
@@ -61,7 +62,7 @@ def _episode(channels: list[EpisodeChannel]) -> Episode:
         key="hiking-female",
         title="가짜 TOP10 테스트 편",
         asof="2026-12-15T00:00:00Z",
-        criteria={"metric": "최근 일반 영상 평균 조회수", "exclude": "쇼츠"},
+        criteria={"metric": "최근 일반 영상 총 조회수", "exclude": "쇼츠"},
         channels=channels,
     )
 
@@ -82,7 +83,7 @@ def test_script_numbers_sentence_full() -> None:
     top = _video(title="가짜 영상 제목", views=41274)
     text = numbers_sentence(_channel(1, IDS[0], subs=23300, top=top))
     assert text == (
-        "구독자 2만 3천3백명, 최근 일반 영상 10편 평균 조회수 2만 2천4백회. "
+        "구독자 2만 3천3백명, 최근 일반 영상 10편 총 조회수 2만 2천4백회. "
         "누적 조회수 4만 1천3백회, 일반 영상 40편과 쇼츠 10편을 올렸습니다. "
         "최고 인기 영상은 「가짜 영상 제목」, 4만 1천3백회입니다."
     )
@@ -91,7 +92,7 @@ def test_script_numbers_sentence_full() -> None:
 def test_script_numbers_sentence_hidden_subscribers_and_no_top() -> None:
     """구독자 비공개면 그 문구, 최고 영상이 없으면 그 문장을 뺀다."""
     text = numbers_sentence(_channel(2, IDS[0], subs=None, top=None))
-    assert text.startswith("구독자 수는 비공개입니다. 최근 일반 영상 10편 평균 조회수 2만 2천4백회.")
+    assert text.startswith("구독자 수는 비공개입니다. 최근 일반 영상 10편 총 조회수 2만 2천4백회.")
     assert "최고 인기 영상" not in text
 
 
@@ -108,7 +109,7 @@ def test_script_intro_text_names_episode_and_criteria() -> None:
     ep = _episode([_channel(1, IDS[0])])
     text = intro_text(ep)
     assert text == (
-        "가짜 TOP10 테스트 편. 2026년 12월 15일 현재, 최근 일반 영상 평균 조회수(쇼츠) 기준으로 "
+        "가짜 TOP10 테스트 편. 2026년 12월 15일 현재, 최근 일반 영상 총 조회수(쇼츠) 기준으로 "
         "자체 집계한 순위입니다. 10위부터 만나 보시죠."
     )
 
@@ -116,9 +117,26 @@ def test_script_intro_text_names_episode_and_criteria() -> None:
 def test_script_outro_text_mentions_method_and_comment_request() -> None:
     """아웃트로는 기준 재고지 · 공식 순위가 아님 · 댓글 요청을 담는다."""
     text = outro_text(_episode([_channel(1, IDS[0])]))
-    assert "최근 일반 영상 평균 조회수" in text
+    assert "최근 일반 영상 총 조회수" in text
     assert "YouTube 공식 순위가 아니라 공개 수치로 직접 집계한 결과입니다" in text
     assert "댓글" in text
+    # 편 조건이 없으면 대상 문장 · 긴 영상 설명은 넣지 않는다
+    assert "대상은" not in text
+    assert "3분" not in text
+
+
+def test_script_outro_text_discloses_ai_and_explains_conditions() -> None:
+    """아웃트로는 AI 활용 사실 · 대상 조건 · 긴 영상 뜻 · 순위 기준을 밝힌다(D43)."""
+    ep = _episode([_channel(1, IDS[0])])
+    ep.criteria["conditions"] = "올해 올린 긴 영상 중 가짜산 영상 10편 이상 · 최근 90일 안에 일반 영상 공개"
+    text = outro_text(ep)
+    assert text.startswith("이 영상도 AI를 활용해 만들었습니다.")
+    assert "숫자와 순위는 YouTube 공개 수치로 직접 계산했습니다" in text
+    assert "대상은 올해 올린 긴 영상 중 가짜산 영상 10편 이상, 최근 90일 안에 일반 영상 공개 채널입니다." in text
+    assert "긴 영상은 쇼츠가 아닌 일반 영상입니다." in text
+    assert "3분" not in text
+    assert "순위 기준은 최근 일반 영상 총 조회수(쇼츠)입니다." in text
+    assert text.endswith("다음 편에서 다뤘으면 하는 주제는 댓글로 남겨 주세요.")
 
 
 def test_script_display_name_strips_latin_tail() -> None:
@@ -126,6 +144,46 @@ def test_script_display_name_strips_latin_tail() -> None:
     assert display_name("가짜산 FakeSan") == "가짜산"
     assert display_name("가짜산") == "가짜산"
     assert display_name("FakeOnly") == "FakeOnly"
+
+
+@pytest.mark.parametrize(
+    ("title", "expected"),
+    [
+        # 한글을 낱말로 자르지 않는다(\w 가 한글을 받던 결함)
+        ("가짜팀장의 AI 공략집", "가짜팀장의 AI 공략집"),
+        ("가짜커, 돈이되는 AI와 이커머스", "가짜커, 돈이되는 AI와 이커머스"),
+        # 끝 라틴 약어(대문자 3글자 이하)는 남긴다
+        ("가짜코끼리 AI", "가짜코끼리 AI"),
+        ("가짜선생 TV", "가짜선생 TV"),
+        # 라틴 꼬리(ASCII 글자)는 뗀다
+        ("가짜연 GAJJAYEON", "가짜연"),
+        ("가짜미르 Fakemir", "가짜미르"),
+        ("가짜코딩 FakeCoding", "가짜코딩"),
+        ("가짜폰 판매왕 가짜킴 Fake Kim", "가짜폰 판매왕 가짜킴"),
+        # 구분 기호 뒤는 버린다(첫 토막만)
+        ("가짜 AI 입문노트 | 가짜노", "가짜 AI 입문노트"),
+        ("Fake Choi | 가짜해커 라이프", "Fake Choi"),
+        ("가짜플립 - LLM 코딩", "가짜플립"),
+        ("가짜엑셀 l 엑셀 강의 대표채널", "가짜엑셀"),
+        ("가짜의 실행 비즈니스 | AI 에이전트", "가짜의 실행 비즈니스"),
+        # 끝 괄호 꼬리는 뗀다
+        ("가짜재미코딩(FakeLee)", "가짜재미코딩"),
+        ("가짜강사 김가짜 (모두의 AI 교육)", "가짜강사 김가짜"),
+        # 밑줄 + 라틴 꼬리
+        ("가짜대디_FakeDaddy", "가짜대디"),
+        ("가짜윤 mountain_fake", "가짜윤"),
+        # 쉼표는 손대지 않는다
+        ("가짜 사업 전략, 가짜트리", "가짜 사업 전략, 가짜트리"),
+        # 한글이 없으면 그대로
+        ("FAKEkg", "FAKEkg"),
+        ("FAKE AI LAB", "FAKE AI LAB"),
+        # 끝 마침표 제거는 유지
+        ("가짜오늘도밖입니다.", "가짜오늘도밖입니다"),
+    ],
+)
+def test_script_display_name_keeps_korean_and_cuts_tails(title: str, expected: str) -> None:
+    """낭독 이름: 한글 낱말은 보존하고, 라틴 꼬리 · 구분 뒤 · 끝 괄호는 뗀다."""
+    assert display_name(title) == expected
 
 
 def test_script_assemble_orders_cards_from_tenth_to_first() -> None:
@@ -182,6 +240,10 @@ def test_script_card_text_joins_rank_name_body_numbers_recommend() -> None:
             "엄청난 폭우 속 나홀로 미니멀 차박캠핑. 갈치조림에 소주한잔",
         ),
         ("바다가 보이는 카페에서 알바하며 남해한달살기 일주일차 브이로그ㅣ국내여행ㅣ", "바다가 보이는 카페에서 알바하며 남해한달살기 일주일차 브이로그, 국내여행"),
+        # 자른 뒤 닫히지 않은 여는 괄호는 떼어 낸다
+        ("가짜폰에서 반드시 끄고 써야하는 설정 8가지 (feat. 가짜폰12 프로)", "가짜폰에서 반드시 끄고 써야하는 설정 8가지"),
+        # 길이 안이면 자르지 않으므로 완결된 괄호는 그대로 남는다
+        ("설정 8가지 (꿀팁)", "설정 8가지 (꿀팁)"),
     ],
 )
 def test_script_spoken_title_cleans_tags_and_cuts_at_boundary(raw: str, expected: str) -> None:

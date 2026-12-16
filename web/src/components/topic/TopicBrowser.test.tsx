@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { rankedTopic } from "@/lib/fixtures-ranked";
 import { getTopic } from "@/lib/data";
+import { compactCount } from "@/lib/format";
 import { applyConditions, type Conditions } from "@/lib/filter";
 import type { TopicFile } from "@/lib/types";
 
@@ -44,10 +45,10 @@ beforeEach(() => {
 });
 
 describe("TopicBrowser — 수락 전(before)", () => {
-  it("순위 숫자 · 최근 10편 평균 글을 그리지 않고 가나다순으로 정렬한다", () => {
+  it("순위 숫자 · 최근 10편 총 조회수 글을 그리지 않고 가나다순으로 정렬한다", () => {
     renderBrowser(before, false);
-    expect(screen.queryByText("최근 10편 평균")).not.toBeInTheDocument();
-    expect(screen.queryByText(/최근 10편 평균순/)).not.toBeInTheDocument();
+    expect(screen.queryByText("최근 10편 총 조회수")).not.toBeInTheDocument();
+    expect(screen.queryByText(/최근 10편 총 조회수순/)).not.toBeInTheDocument();
     expect(screen.getByText(/가나다순/)).toBeInTheDocument();
     // 목록 첫 12줄 안에서 제목 가나다순
     const titles = rowTitles();
@@ -86,12 +87,13 @@ describe("TopicBrowser — 수락 전(before)", () => {
 describe("TopicBrowser — 수락 뒤(ranked)", () => {
   const ranked = rankedTopic(before);
 
-  it("최근 10편 평균순으로 정렬하고 순위 · 평균을 그린다", () => {
+  it("최근 10편 총 조회수순으로 정렬하고 순위 · 총 조회수를 그린다", () => {
     renderBrowser(ranked, true);
-    expect(screen.getByText(/최근 10편 평균순/)).toBeInTheDocument();
-    expect(screen.getAllByText("최근 10편 평균").length).toBeGreaterThan(0);
+    expect(screen.getByText(/최근 10편 총 조회수순/)).toBeInTheDocument();
+    expect(screen.getAllByText("최근 10편 총 조회수").length).toBeGreaterThan(0);
     const ordered = [...ranked.channels].sort((a, b) => (a.rank ?? 0) - (b.rank ?? 0));
     expect(rowTitles()[0]).toBe(ordered[0].title);
+    expect(screen.getByText(`${compactCount(ordered[0].total_views_recent as number)}회`)).toBeInTheDocument();
   });
 
   it("「최근 급성장」 칩이 보인다", () => {

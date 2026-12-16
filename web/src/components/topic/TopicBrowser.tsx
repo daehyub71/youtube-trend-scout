@@ -1,7 +1,7 @@
 "use client";
 
 // 주제 화면 본문: 조건 칩 줄 · 탭(채널 · 최근 영상 · 새로 뜨는 채널 준비 중) · 채널 목록 · 오른쪽 칸.
-// 주소 쿼리를 읽어 자료를 거른다. 수락 전에는 가나다순, 수락 뒤에는 최근 10편 평균순.
+// 주소 쿼리를 읽어 자료를 거른다. 수락 전에는 가나다순, 수락 뒤에는 최근 10편 총 조회수순.
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { type ReactNode, useEffect, useState } from "react";
@@ -130,7 +130,7 @@ export function TopicBrowser({
             <div id="panel-channels" role="tabpanel" aria-labelledby="tab-channels" className="mt-5 flex flex-col gap-3">
               <p className="text-[15px] text-ink">
                 <strong>조건에 맞는 채널 {channels.length}</strong>
-                {rankingPublic ? " · 최근 10편 평균순" : " · 가나다순"}
+                {rankingPublic ? " · 최근 10편 총 조회수순" : " · 가나다순"}
               </p>
               {channels.length === 0 ? (
                 emptyState

@@ -118,7 +118,7 @@ export function applyConditions(
 }
 
 /**
- * 채널을 정렬한 새 배열을 준다. 수락 전은 제목 가나다순, 수락 뒤는 순위 오름차순.
+ * 채널을 정렬한 새 배열을 준다. 수락 전은 제목 가나다순, 수락 뒤는 최근 10편 총 조회수 내림차순(없으면 순위).
  *
  * @param channels 채널 요약 목록.
  * @param rankingPublic 수락 뒤 여부.
@@ -129,7 +129,10 @@ export function sortChannels(channels: ChannelSummary[], rankingPublic: boolean)
   if (!rankingPublic) {
     return copy.sort((a, b) => a.title.localeCompare(b.title, "ko"));
   }
-  return copy.sort((a, b) => (a.rank ?? Infinity) - (b.rank ?? Infinity));
+  // 총 조회수가 없는 채널은 맨 뒤, 총 조회수가 같으면 순위 오름차순
+  const totalOf = (c: ChannelSummary): number => c.total_views_recent ?? -1;
+  const rankOf = (c: ChannelSummary): number => c.rank ?? Number.MAX_SAFE_INTEGER;
+  return copy.sort((a, b) => totalOf(b) - totalOf(a) || rankOf(a) - rankOf(b));
 }
 
 /** 칩 묶음에 보일 값들. 데이터에 있는 것만 나온다. */

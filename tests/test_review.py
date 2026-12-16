@@ -116,7 +116,7 @@ def test_review_self_tag_target_and_rejected_is_no_evidence(store: Store) -> Non
 
 
 def test_review_queue_keeps_dropped_rows_and_orders(store: Store) -> None:
-    """제외(stale) 줄도 빼지 않고, 순위 줄 뒤에 평균 조회수 내림차순으로 붙인다."""
+    """제외(stale) 줄도 빼지 않고, 순위 줄 뒤에 총 조회수 내림차순으로 붙인다."""
     _add_channel(store, CH_A, "가짜 A", avg=5000)
     _add_channel(store, CH_B, "가짜 B", avg=3000)
     _add_channel(store, CH_C, "가짜 C 지난 날", asof="2026-12-01T00:00:00Z", avg=9000)

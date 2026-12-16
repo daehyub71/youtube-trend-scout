@@ -158,25 +158,18 @@
       "status": "planned"
     },
     {
-      "key": "vibecoding",
-      "label": "바이브코딩",
-      "field": "tech",
-      "bg": "/topic-bg/vibecoding.jpg",
-      "status": "planned"
-    },
-    {
       "key": "ai-tools",
-      "label": "AI 도구 활용",
+      "label": "AI 활용",
       "field": "tech",
       "bg": "/topic-bg/ai-tools.jpg",
-      "status": "planned"
+      "status": "active"
     },
     {
       "key": "gadgets",
       "label": "스마트 기기 리뷰",
       "field": "tech",
       "bg": "/topic-bg/gadgets.jpg",
-      "status": "planned"
+      "status": "active"
     },
     {
       "key": "dev-life",

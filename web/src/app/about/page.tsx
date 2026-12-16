@@ -34,6 +34,16 @@ export default function AboutPage() {
         <div className="mx-auto max-w-[1200px] px-6 py-10">
           <h1 className="font-serif text-3xl font-bold text-ink">안내</h1>
           <p className="mt-2 text-muted">어떻게 모으고, 무엇을 싣지 않는지 적어 둡니다.</p>
+          <section aria-labelledby="intent-title" className="mt-6 max-w-[760px] rounded-[18px] border border-line bg-bg p-5">
+            <h2 id="intent-title" className="font-serif text-lg font-bold text-ink">
+              왜 만들었나요
+            </h2>
+            <p className="mt-2 text-sm leading-relaxed text-muted">
+              관심 있는 주제인데도 유튜브 추천에는 좀처럼 뜨지 않는 채널이 있습니다. 추천은 이미 본 것과 비슷한 영상을 먼저
+              보여 주기 때문입니다. 채널 레이더는 관심 분야에서 유튜브가 제안해 주지는 않지만 놓치고 있는 채널이 없는지,
+              추천 피드 바깥에서 주제와 조건으로 한 번 더 살펴보려고 만들었습니다.
+            </p>
+          </section>
         </div>
       </section>
 

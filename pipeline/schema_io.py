@@ -53,8 +53,15 @@ def _video_ref(raw: dict[str, Any] | None) -> VideoRef | None:
 
 
 def _channel_from_dict(raw: dict[str, Any]) -> EpisodeChannel:
-    """dict 를 EpisodeChannel 로 바꾼다(중첩 VideoRef · PublicTag 포함)."""
+    """dict 를 EpisodeChannel 로 바꾼다(중첩 VideoRef · PublicTag 포함).
+
+    옛 자료(총 조회수 칸 이전)에는 ``total_views_recent`` 가 없다. 그때는
+    ``avg_views_recent * n_used`` 로 채운다. 평균을 반올림한 값에 편수를 곱한 근사치이므로
+    정확한 합계가 아니다. 정확한 값은 ``python -m pipeline.episode fill-total`` 로 저장소에서 다시 채운다.
+    """
     fields = {k: v for k, v in raw.items() if k not in ("top_video", "attributes")}
+    if "total_views_recent" not in fields:
+        fields["total_views_recent"] = int(raw["avg_views_recent"]) * int(raw["n_used"])
     return EpisodeChannel(
         **fields,
         top_video=_video_ref(raw.get("top_video")),
@@ -129,7 +136,7 @@ def validate_episode(ep: Episode) -> list[str]:
     """편 자료가 계약 규칙을 지키는지 본다. 빈 목록이면 통과.
 
     검사: schema 값 · 채널 10개 이하 · rank 가 1부터 연속(순위 + 예비) · channel_id 형식 ·
-    평균 조회수 내림차순 · n_used 1~10 · recent_video_ids 길이 == n_used · 채널 중복 · asof 형식.
+    총 조회수 내림차순 · n_used 1~10 · recent_video_ids 길이 == n_used · 채널 중복 · asof 형식.
 
     Args:
         ep: 편 자료.
@@ -165,8 +172,8 @@ def validate_episode(ep: Episode) -> list[str]:
                 f"({len(ch.recent_video_ids)} != {ch.n_used})"
             )
     for upper, lower in itertools.pairwise(everyone):
-        if lower.avg_views_recent > upper.avg_views_recent:
+        if lower.total_views_recent > upper.total_views_recent:
             problems.append(
-                f"평균 조회수가 내림차순이 아니다: {upper.channel_id} < {lower.channel_id}"
+                f"총 조회수가 내림차순이 아니다: {upper.channel_id} < {lower.channel_id}"
             )
     return problems

@@ -1,11 +1,11 @@
 {
   "schema": "site/1",
   "key": "hiking-longform",
-  "title": "요즘 뜨는 등산 유튜버 TOP10 · 긴 영상 중심",
+  "title": "요즘 뜨는 등산 유튜버 TOP10",
   "topic": "hiking",
   "asof": "2026-12-15T06:30:00+09:00",
   "criteria": {
-    "metric": "최근 일반 영상 10편 평균 조회수",
+    "metric": "최근 일반 영상 10편 총 조회수",
     "exclude": "쇼츠 위주 채널 · 광고성 채널",
     "target": "올해 올린 긴 영상 중 등산 영상 10편 이상 · 최근 90일 안에 일반 영상 공개"
   },

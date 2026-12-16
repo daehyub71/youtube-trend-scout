@@ -32,14 +32,14 @@ export function RecentVideoDetails({ channels }: { channels: ChannelSummary[] })
 }
 
 /**
- * 수락 뒤 「집계 표」 펼침: 순위 · 채널 · 최근 10편 평균 · 구독자.
+ * 수락 뒤 「집계 표」 펼침: 순위 · 채널 · 최근 10편 총 조회수 · 구독자.
  *
  * @param props.channels 순위순 채널 목록.
  */
 export function RankTableDetails({ channels }: { channels: ChannelSummary[] }) {
   return (
     <details className="rounded-2xl border border-line bg-surface p-5">
-      <summary className="cursor-pointer font-bold text-ink">집계 표 펼치기 — 최근 10편 평균 · 구독자</summary>
+      <summary className="cursor-pointer font-bold text-ink">집계 표 펼치기 — 최근 10편 총 조회수 · 구독자</summary>
       <div className="mt-4 overflow-x-auto">
         <table className="w-full min-w-[420px] text-left text-sm">
           <caption className="sr-only">TOP10 집계 표</caption>
@@ -47,7 +47,7 @@ export function RankTableDetails({ channels }: { channels: ChannelSummary[] }) {
             <tr className="border-b border-line text-muted">
               <th scope="col" className="py-2 font-bold">순위</th>
               <th scope="col" className="py-2 font-bold">채널</th>
-              <th scope="col" className="py-2 text-right font-bold">최근 10편 평균</th>
+              <th scope="col" className="py-2 text-right font-bold">최근 10편 총 조회수</th>
               <th scope="col" className="py-2 text-right font-bold">구독자</th>
             </tr>
           </thead>
@@ -60,7 +60,7 @@ export function RankTableDetails({ channels }: { channels: ChannelSummary[] }) {
                     {channel.title}
                   </Link>
                 </td>
-                <td className="tnum py-2 text-right">{compactCount(channel.avg_views_recent ?? 0)}회</td>
+                <td className="tnum py-2 text-right">{compactCount(channel.total_views_recent ?? 0)}회</td>
                 <td className="tnum py-2 text-right">
                   {channel.subscribers === null ? "비공개" : compactCount(channel.subscribers)}
                 </td>

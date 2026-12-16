@@ -192,7 +192,7 @@ def ranking_table(
         compete_keywords: 경쟁 주제 키워드(부분 문자열). None 이면 경쟁 판정을 하지 않는다.
 
     Returns:
-        rank · channel_id · title · subscribers · avg_views_recent · n_used · efficiency ·
+        rank · channel_id · title · subscribers · avg_views_recent · total_views_recent · n_used · efficiency ·
         last_upload_at · close_call · fit · dropped 줄 목록.
     """
     entries: dict[str, tuple[ChannelMetrics, dict[str, object], float, float]] = {}
@@ -233,6 +233,7 @@ def ranking_table(
             "title": info.get("title", ""),
             "subscribers": info.get("subscribers"),
             "avg_views_recent": m.avg_views_recent,
+            "total_views_recent": m.total_views_recent,
             "n_used": m.n_used,
             "efficiency": m.efficiency,
             "last_upload_at": m.last_upload_at,
