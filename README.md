@@ -4,7 +4,9 @@
 
 Find **rising YouTube channels by topic and creator conditions** — for example *"rising vibe-coding YouTubers"* — and turn the same data into **"TOP10" ranking videos** and an **evidence website**.
 
-> Status: M1–M4 done, M5 (website) in progress. The site currently runs in **"before acceptance" mode**: rankings, averages and other derived metrics are hidden until the YouTube API Services *derived metrics* policy request is accepted.
+**Live site:** https://channel-radar-one.vercel.app
+
+> Status: M1–M6 done; M7 (content, monthly reports) and M9 (video tools) in progress. The site runs in **"before acceptance" mode**: rankings, averages and other derived metrics are hidden until the YouTube API Services *derived metrics* policy request is accepted.
 
 **Why this exists** — Some channels in topics I care about never show up in my YouTube recommendations, because recommendations lean toward what I have already watched. This project checks, outside the recommendation feed, whether I am missing channels in my areas of interest that YouTube does not suggest to me — by searching topics and conditions directly.
 
@@ -16,7 +18,9 @@ Find **rising YouTube channels by topic and creator conditions** — for example
 - **Self-expressed attributes only** — gender, age and group tags appear only when the creator says so themselves, with the quoted phrase as evidence. No AI inference.
 - **Episode pages** — each TOP10 episode lists its channels (alphabetical before acceptance) with thumbnails loaded from YouTube's servers.
 - **Channel pages** — public subscriber and view counts, a 30-day subscriber series, recent-video views (Chart.js plus the same numbers as a table), popular videos.
-- **Topic request form** and an opt-out request path.
+- **Monthly reports** — one report per topic each month (the first issue covers January 2027).
+- **Video tools** (`video/`) — HTML card screens recorded frame by frame with puppeteer, local TTS narration and ffmpeg, all driven by the same episode bundle.
+- Planned: a topic request form and an opt-out request path.
 
 ![Episode](docs/images/readme-episode.png)
 
@@ -72,6 +76,7 @@ bash scripts/verify.sh   # ruff · mypy · pytest · leaks · web lint/test/buil
 pipeline/     collection, metrics, episode bundle, site export and checks
 config/       topics, topic catalog, episodes, site mode
 tests/        pytest
+video/        TOP10 video screens, recorder and thumbnail (fake fixture data)
 web/          Next.js site (src/app pages, src/components, fixtures/ fake data)
 scripts/      verify.sh, check_leaks.py
 docs/         SPEC · PLAN · DESIGN · TASKS · MEASURE (Korean)

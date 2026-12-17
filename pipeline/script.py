@@ -274,4 +274,7 @@ def card_text(card: ScriptCard, ch: EpisodeChannel) -> str:
         「4위는 ○○입니다. 소개 추천」 꼴 문자열.
     """
     name = display_name(ch.title)
+    # 이름이 「…입니다」로 끝나면 「…입니다입니다」가 되므로 「○○ 채널입니다」로 읽는다(사용자 12-17)
+    if name.endswith("입니다") and len(name) > 3:
+        return f"{card.rank}위는 {name[:-3]} 채널입니다. {card.body} {card.recommend}"
     return f"{card.rank}위는 {name}입니다. {card.body} {card.recommend}"

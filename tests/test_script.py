@@ -229,6 +229,15 @@ def test_script_card_text_joins_rank_name_body_numbers_recommend() -> None:
     assert text == "4위는 가짜채널4입니다. 본문입니다. 추천 문장입니다."
 
 
+def test_script_card_text_name_ending_with_imnida_reads_as_channel() -> None:
+    """이름이 「…입니다」로 끝나면 「…입니다입니다」 대신 「○○ 채널입니다」로 읽는다."""
+    import dataclasses
+
+    ch = dataclasses.replace(_channel(5, IDS[0]), title="가짜는오늘도밖입니다")
+    card = ScriptCard(channel_id=IDS[0], rank=5, features=[], body="본문입니다.", numbers="", recommend="추천.")
+    assert card_text(card, ch).startswith("5위는 가짜는오늘도밖 채널입니다. ")
+
+
 def test_script_card_text_has_no_subscriber_or_view_numbers() -> None:
     """D50: 낭독에는 구독자 · 조회수 숫자 문장을 넣지 않는다(화면 자료표로 옮김)."""
     ch = _channel(3, IDS[0], top=_video())

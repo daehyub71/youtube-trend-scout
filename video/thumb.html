@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>TOP10 썸네일</title>
+<!-- 영상 썸네일(1280×720): 왼쪽 글 · 오른쪽 미리보기 그림 4장 모음. data.js(window.EP)와 같은 폴더에서 연다.
+     그림 고르기: ?pick=4,3,2,1 (순위 — 그 순위의 대표 영상 그림). ?hide=1 인 순위는 흐리게 가리고 「1위는?」(궁금증, 사용자 12-17). -->
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@500;700;900&family=Noto+Serif+KR:wght@700;900&display=swap" rel="stylesheet">
+<script src="data.js"></script>
+<style>
+  body { margin: 0; }
+  #root { position: relative; width: 1280px; height: 720px; overflow: hidden; background: #FBF7F5; font-family: 'Noto Sans KR', sans-serif; color: #1E2A33; }
+  .bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0.35; }
+  .wash { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(251,247,245,0.97) 0%, rgba(251,247,245,0.9) 40%, rgba(251,247,245,0.2) 60%); }
+  .text { position: absolute; left: 56px; top: 0; bottom: 0; width: 520px; display: flex; flex-direction: column; justify-content: center; gap: 18px; }
+  .brand { display: flex; align-items: center; gap: 10px; font-size: 26px; font-weight: 700; }
+  .small { font-size: 54px; font-weight: 900; line-height: 1; letter-spacing: -0.02em; }
+  .big { font-family: 'Noto Serif KR', serif; font-size: 104px; font-weight: 900; line-height: 1.02; letter-spacing: -0.04em; word-break: keep-all; }
+  .top { color: #B92D72; }
+  .badge { align-self: flex-start; padding: 10px 18px; border-radius: 999px; background: #2E6B77; color: #fff; font-size: 24px; font-weight: 700; }
+  /* 칸은 영상 비율(16:9) — 그림을 자르지 않고 전체가 보이게(사용자 12-17) */
+  .grid { position: absolute; left: 588px; top: 50%; width: 664px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; transform: translateY(-50%) rotate(-2deg); }
+  .cell { position: relative; aspect-ratio: 16 / 9; border-radius: 22px; overflow: hidden; background: #DCEBEC; border: 5px solid #fff; box-shadow: 0 10px 28px rgba(30,42,51,0.25); }
+  .cell img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .rank { position: absolute; left: 8px; top: 8px; padding: 2px 11px 4px; border-radius: 12px; background: rgba(30,42,51,0.86); color: #fff; font-size: 24px; font-weight: 900; letter-spacing: -0.02em; }
+  .cell.hidden { border-color: #B92D72; }
+  .cell.hidden img { filter: blur(22px) saturate(0.7); transform: scale(1.25); }
+  .veil { position: absolute; inset: 0; background: linear-gradient(160deg, rgba(185,45,114,0.55), rgba(30,42,51,0.78)); display: flex; flex-direction: column; align-items: center; justify-content: center; color: #fff; }
+  .veil .q { font-family: 'Noto Serif KR', serif; font-size: 96px; font-weight: 900; line-height: 0.9; text-shadow: 0 6px 24px rgba(0,0,0,0.35); }
+  .veil .who { margin-top: 2px; font-size: 32px; font-weight: 900; letter-spacing: -0.02em; }
+</style>
+</head>
+<body>
+<div id="root">
+  <img class="bg" id="bg" src="bg.jpg" alt="">
+  <div class="wash"></div>
+  <div class="text">
+    <div class="brand">
+      <svg width="30" height="30" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="17" fill="none" stroke="#B92D72" stroke-width="3.5"></circle><circle cx="20" cy="20" r="9" fill="none" stroke="#B92D72" stroke-width="3.5"></circle><circle cx="20" cy="20" r="3.5" fill="#B92D72"></circle></svg>
+      <span>채널 레이더</span>
+    </div>
+    <div class="small">요즘 뜨는</div>
+    <div class="big" id="topic"></div>
+    <div class="big top">TOP10</div>
+    <div class="badge" id="badge"></div>
+  </div>
+  <div class="grid" id="grid"></div>
+</div>
+<script>
+  const EP = window.EP || { cards: [] };
+  const q = new URLSearchParams(location.search);
+  const pick = (q.get('pick') || '4,3,2,1').split(',').map(Number);
+  const hide = (q.get('hide') ?? '1').split(',').filter(Boolean).map(Number);
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  document.getElementById('topic').textContent = (EP.topic_name || '') + ' 유튜버';
+  // 배지는 「자체 집계 · 26년 12월 기준」(달까지만 — 사용자 12-17)
+  const ym = String(EP.asof || '').match(/(\d{4})\D+(\d{1,2})/);
+  document.getElementById('badge').textContent = '자체 집계 · ' + (ym ? ym[1].slice(2) + '년 ' + Number(ym[2]) + '월 기준' : (EP.asof || ''));
+  const cards = pick.map(r => (EP.cards || []).find(c => c.rank === r)).filter(Boolean);
+  // 큰 그림(maxres)이 없으면 hq 로
+  document.getElementById('grid').innerHTML = cards.map(c => {
+    const hq = c.thumb || '', max = hq.replace('hqdefault', 'maxresdefault');
+    const img = '<img src="' + esc(max) + '" data-fallback="' + esc(hq) + '" alt="">';
+    if (hide.includes(c.rank)) return '<div class="cell hidden">' + img + '<div class="veil"><div class="q">?</div><div class="who">' + c.rank + '위는?</div></div></div>';
+    return '<div class="cell">' + img + '<div class="rank">' + c.rank + '위</div></div>';
+  }).join('');
+  const imgs = Array.from(document.images);
+  const ready = imgs.map(im => new Promise(res => {
+    const done = () => res();
+    im.addEventListener('load', () => {
+      // maxres 가 없으면 유튜브가 120×90 회색 그림을 준다
+      if (im.dataset.fallback && im.naturalWidth <= 120) { im.src = im.dataset.fallback; im.dataset.fallback = ''; return; }
+      done();
+    });
+    im.addEventListener('error', () => { if (im.dataset.fallback) { im.src = im.dataset.fallback; im.dataset.fallback = ''; } else done(); });
+    if (im.complete && im.naturalWidth > 120) done();
+  }));
+  window.__seek = () => {};
+  window.__ready = Promise.race([
+    Promise.all([document.fonts.ready, ...ready]),
+    new Promise(r => setTimeout(r, 20000)),
+  ]);
+</script>
+</body>
+</html>
