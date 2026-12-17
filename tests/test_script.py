@@ -15,6 +15,7 @@ from pipeline.schema import (
     VideoRef,
 )
 from pipeline.script import (
+    CLOSING_SENTENCE,
     assemble,
     card_text,
     display_name,
@@ -225,7 +226,51 @@ def test_script_card_text_joins_rank_name_body_numbers_recommend() -> None:
         recommend="추천 문장입니다.",
     )
     text = card_text(card, ch)
-    assert text == "4위는 가짜채널4입니다. 본문입니다. 숫자 문장. 추천 문장입니다."
+    assert text == "4위는 가짜채널4입니다. 본문입니다. 추천 문장입니다."
+
+
+def test_script_card_text_has_no_subscriber_or_view_numbers() -> None:
+    """D50: 낭독에는 구독자 · 조회수 숫자 문장을 넣지 않는다(화면 자료표로 옮김)."""
+    ch = _channel(3, IDS[0], top=_video())
+    card = ScriptCard(
+        channel_id=IDS[0],
+        rank=3,
+        features=["가", "나", "다"],
+        body="본문입니다.",
+        numbers=numbers_sentence(ch),
+        recommend="추천 문장입니다.",
+    )
+    text = card_text(card, ch)
+    assert "구독자" not in text and "조회수" not in text and "회" not in text
+    assert text.startswith("3위는 가짜채널3입니다.")
+
+
+def test_script_criteria_table_is_ranked_10_to_1_with_fields() -> None:
+    """선정 기준 자료표: 10위 → 1위, 자료 값 그대로(구독자 비공개는 None)."""
+    chans = [_channel(1, IDS[0], subs=None, top=_video("가짜 최고 영상", 77)), _channel(2, IDS[1]), _channel(3, IDS[2])]
+    written = {c: {"features": ["a", "b", "c"], "body": "x", "recommend": "y"} for c in IDS}
+    script = assemble(_episode(chans), written)
+    table = script.criteria_table
+    assert [row["rank"] for row in table] == [3, 2, 1]
+    first = table[-1]
+    assert set(first) == {
+        "rank", "name", "subscribers", "total_views_recent", "n_used", "total_views",
+        "long_count", "short_count", "top_video_title", "top_video_views",
+    }
+    assert first["name"] == "가짜채널1"
+    assert first["subscribers"] is None
+    assert first["top_video_title"] == "가짜 최고 영상"
+    assert first["top_video_views"] == 77
+    assert first["total_views_recent"] == 22400
+
+
+def test_script_outro_has_closing_sentence_before_comment_request() -> None:
+    """끝 낭독: 자료표 안내 문장(숫자 낭독 없음)을 두고, 댓글 요청을 맨 마지막에 둔다."""
+    text = outro_text(_episode([_channel(1, IDS[0])]))
+    assert CLOSING_SENTENCE in text
+    assert "화면의 표에 구독자" in CLOSING_SENTENCE
+    assert text.index(CLOSING_SENTENCE) < text.index("댓글로 남겨 주세요.")
+    assert text.endswith("댓글로 남겨 주세요.")
 
 
 @pytest.mark.parametrize(

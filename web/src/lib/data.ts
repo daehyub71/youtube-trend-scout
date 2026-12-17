@@ -3,7 +3,7 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 
-import type { ChannelFile, EpisodeFile, SiteIndex, TopicFile } from "./types";
+import type { ChannelFile, EpisodeFile, MonthlyIndex, MonthlyIndexEntry, MonthlyIssue, SiteIndex, TopicFile } from "./types";
 
 /** 기본 자료 폴더: 실행 위치(web/)의 data/. */
 export function defaultDataDir(): string {
@@ -66,4 +66,30 @@ export function listEpisodeKeys(root: string = defaultDataDir()): string[] {
 /** 채널 id 목록(channels/ 파일 이름). */
 export function listChannelIds(root: string = defaultDataDir()): string[] {
   return jsonKeys(path.join(root, "channels"));
+}
+
+/** 월간호 색인(reports/index.json). 파일이 없으면 빈 목록(첫 월간호 전). */
+export function getReportIndex(root: string = defaultDataDir()): MonthlyIndex {
+  const file = path.join(root, "reports", "index.json");
+  if (!existsSync(file)) return { issues: [] };
+  return readJson<MonthlyIndex>(file);
+}
+
+/** 월간호 한 호(reports/<YYYY-MM>/<topic>.json). 없으면 던진다. */
+export function getIssue(month: string, topic: string, root: string = defaultDataDir()): MonthlyIssue {
+  return readJson<MonthlyIssue>(path.join(root, "reports", month, `${topic}.json`));
+}
+
+/** 자료 파일이 있는 월간호 색인 항목(색인 순서, 최신 달이 앞). */
+export function listReportIssues(root: string = defaultDataDir()): MonthlyIndexEntry[] {
+  return getReportIndex(root).issues.filter((entry) =>
+    existsSync(path.join(root, "reports", entry.month, `${entry.topic}.json`)),
+  );
+}
+
+/** 최신 달의 월간호 항목들(홈 「최신 월간호」). 없으면 빈 목록. */
+export function latestReportIssues(root: string = defaultDataDir()): MonthlyIndexEntry[] {
+  const all = listReportIssues(root);
+  if (all.length === 0) return [];
+  return all.filter((entry) => entry.month === all[0].month);
 }

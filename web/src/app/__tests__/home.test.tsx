@@ -9,6 +9,7 @@ vi.mock("@/lib/data", async () => {
     getSite: () => actual.getSite(root),
     getTopic: (key: string) => actual.getTopic(key, root),
     listTopicKeys: () => actual.listTopicKeys(root),
+    latestReportIssues: () => actual.latestReportIssues(root),
   };
 });
 
@@ -38,9 +39,10 @@ describe("홈", () => {
     expect(screen.getByRole("link", { name: /27개 전체/ })).toHaveAttribute("href", expect.stringMatching(/^\/topics\/?$/));
   });
 
-  it("새로 뜨는 주제는 빈 상태 문구만 보이고 주간 리포트는 준비 중 링크로 간다", () => {
+  it("새로 뜨는 주제는 빈 상태 문구만 보이고 최신 월간호 칸은 가짜 자료의 달을 보여 준다", () => {
     render(HomePage());
     expect(screen.getByText(/주제 레이더를 준비하고 있습니다/)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /첫 리포트 준비 중/ })).toHaveAttribute("href", expect.stringMatching(/^\/reports\/?$/));
+    expect(screen.getByRole("link", { name: /최신 월간호/ })).toHaveAttribute("href", expect.stringMatching(/^\/reports\/?$/));
+    expect(screen.getByRole("link", { name: /2026년 12월호/ })).toBeInTheDocument();
   });
 });

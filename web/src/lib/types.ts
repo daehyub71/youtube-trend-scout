@@ -143,3 +143,91 @@ export interface ChannelFile extends ChannelSummary {
   recent_videos: VideoWithViews[];
   popular_videos: VideoWithViews[];
 }
+
+// ── 월간호 (F17 · SPEC D57 · 계약 monthly_contract) ──
+
+/** 리포트 영상 한 편. 숫자(조회수 등)는 싣지 않는다. */
+export interface ReportVideoRef {
+  video_id: string;
+  title: string;
+  channel_id: string;
+  channel_title: string;
+  summary: string;
+  url: string;
+}
+
+/** 소재 묶음 한 개(묶음당 2~6편). */
+export interface ReportCluster {
+  label: string;
+  summary: string;
+  videos: ReportVideoRef[];
+}
+
+/** 이번 주 화제: 글 2~3문장 + 영상. 없으면 null. */
+export interface ReportBuzz {
+  text: string;
+  videos: ReportVideoRef[];
+}
+
+/** 이번 주 처음 잡힌 채널(최대 8). */
+export interface ReportNewChannel {
+  channel_id: string;
+  title: string;
+  avatar_url: string | null;
+}
+
+/** 네이버 검색어 트렌드 추이. points 는 [날짜, 값] 쌍. */
+export interface ReportNaverSignal {
+  source: string;
+  keyword: string;
+  points: [string, number][];
+}
+
+/** 언론 기사 한 건(최대 6). */
+export interface ReportNewsItem {
+  title: string;
+  url: string;
+  source: string;
+  published: string;
+}
+
+/** 월간호의 주 한 칸: 그 주의 화제 글 · 영상 · 소재 묶음(주간 재료). */
+export interface MonthlyWeek {
+  week: string;
+  buzz: ReportBuzz | null;
+  clusters: ReportCluster[];
+}
+
+/** 월간호 한 호(reports/<YYYY-MM>/<topic>.json). 「2027년 1월호」 = 2027-01 자료. 숫자는 네이버 점에만. */
+export interface MonthlyIssue {
+  schema: string;
+  month: string; // YYYY-MM
+  topic: { key: string; name: string };
+  title: string;
+  test: boolean;
+  published: string;
+  period: { start: string; end: string };
+  note: string;
+  weeks: MonthlyWeek[];
+  new_channels: ReportNewChannel[];
+  signals: {
+    naver: ReportNaverSignal | null;
+    news: ReportNewsItem[];
+  };
+  growth?: null; // 수락 전에는 항상 null 이라 자료에서 뺀다(D25 · D46)
+}
+
+/** 월간 색인 항목(reports/index.json). */
+export interface MonthlyIndexEntry {
+  month: string;
+  topic: string;
+  name: string;
+  title: string;
+  published: string;
+  test: boolean;
+}
+
+/** 월간 색인 파일: 최신 달이 앞, 같은 달은 주제 순서. */
+export interface MonthlyIndex {
+  issues: MonthlyIndexEntry[];
+}

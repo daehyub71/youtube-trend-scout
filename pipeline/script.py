@@ -60,6 +60,10 @@ def _join_sep(match: re.Match[str]) -> str:
     return " " if before.endswith(("?", "!", ".")) else ", "
 
 
+CLOSING_SENTENCE: Final[str] = (
+    "끝으로 순위를 매긴 자료입니다. 화면의 표에 구독자, 최근 일반 영상 10편 총 조회수, "
+    "누적 조회수와 영상 수를 정리했습니다."
+)
 _BRACKET_PAIRS: Final[dict[str, str]] = {"(": ")", "[": "]", "「": "」"}
 
 
@@ -184,8 +188,39 @@ def outro_text(ep: Episode) -> str:
             parts.append("긴 영상은 쇼츠가 아닌 일반 영상입니다.")
     parts.append(f"순위 기준은 {metric}({exclude})입니다.")
     parts.append("YouTube 공식 순위가 아니라 공개 수치로 직접 집계한 결과입니다.")
+    parts.append(CLOSING_SENTENCE)
     parts.append("다음 편에서 다뤘으면 하는 주제는 댓글로 남겨 주세요.")
     return " ".join(parts)
+
+
+def criteria_table(ep: Episode) -> list[dict[str, Any]]:
+    """선정 기준 자료표(아웃트로 뒤 화면 표): 10위 → 1위. 숫자는 자료 값 그대로.
+
+    Args:
+        ep: 편 자료 묶음.
+
+    Returns:
+        행 목록(rank · name · subscribers · total_views_recent · n_used · total_views ·
+        long_count · short_count · top_video_title · top_video_views).
+    """
+    rows: list[dict[str, Any]] = []
+    for ch in sorted(ep.channels, key=lambda c: c.rank, reverse=True):
+        top = ch.top_video
+        rows.append(
+            {
+                "rank": ch.rank,
+                "name": display_name(ch.title),
+                "subscribers": ch.subscribers,
+                "total_views_recent": ch.total_views_recent,
+                "n_used": ch.n_used,
+                "total_views": ch.total_views,
+                "long_count": ch.long_count,
+                "short_count": ch.short_count,
+                "top_video_title": None if top is None else top.title,
+                "top_video_views": None if top is None else top.views,
+            }
+        )
+    return rows
 
 
 def assemble(ep: Episode, written: dict[str, dict[str, Any]]) -> Script:
@@ -224,18 +259,19 @@ def assemble(ep: Episode, written: dict[str, dict[str, Any]]) -> Script:
         intro=intro_text(ep),
         cards=cards,
         outro=outro_text(ep),
+        criteria_table=criteria_table(ep),
     )
 
 
 def card_text(card: ScriptCard, ch: EpisodeChannel) -> str:
-    """카드 한 장의 낭독 전체.
+    """카드 한 장의 낭독 전체. 숫자 문장은 낭독하지 않는다(D50 · 화면 자료표로 옮김).
 
     Args:
         card: 대본 카드.
         ch: 같은 채널의 자료 한 줄(이름용).
 
     Returns:
-        「4위는 ○○입니다. 소개. 숫자. 추천」 꼴 문자열.
+        「4위는 ○○입니다. 소개 추천」 꼴 문자열.
     """
     name = display_name(ch.title)
-    return f"{card.rank}위는 {name}입니다. {card.body} {card.numbers} {card.recommend}"
+    return f"{card.rank}위는 {name}입니다. {card.body} {card.recommend}"

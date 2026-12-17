@@ -312,6 +312,36 @@ def load_seeds(path: Path, topic: str) -> list[str]:
     return [str(x) for x in data.get(topic, [])]
 
 
+class CachedSearch:
+    """같은 날 이미 읽은 검색 쪽은 저장소 밖 원문을 다시 쓰고, 없는 쪽만 브라우저로 읽는다(D52).
+
+    원문의 검색어 · 필터가 지금 요청과 같을 때만 다시 쓴다. 사람 속도 쉬기는 실제로 읽을 때만.
+    """
+
+    def __init__(self, search_fn: SearchFn, pause: Callable[[], None]) -> None:
+        self._search = search_fn
+        self._pause = pause
+        self.real_calls = 0
+        self.reused = 0
+
+    def __call__(
+        self, query: str, filter_name: str, out_path: Path
+    ) -> tuple[list[VideoHit], list[ChannelCard]]:
+        """원문이 있으면 그것을, 없으면 실제 검색 결과를 돌려준다."""
+        if out_path.exists():
+            try:
+                data = json.loads(out_path.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                data = None
+            if isinstance(data, dict) and data.get("q") == query and data.get("fn") == filter_name:
+                self.reused += 1
+                return ego_search.parse_result(data)
+        if self.real_calls > 0:
+            self._pause()
+        self.real_calls += 1
+        return self._search(query, filter_name, out_path)
+
+
 def _discover_once(
     store: Store,
     client: YouTubeClient,
@@ -326,14 +356,15 @@ def _discover_once(
     if not args.seeds_only:
         raw_dir = cache_dir() / "raw" / "search" / args.topic / now_dt.strftime("%Y%m%d")
         try:
+            cached = CachedSearch(ego_search.search, _pause_human)
             cands, calls, failures = _collect_stats(
-                cfg["queries"], cfg["filters"], ego_search.search, raw_dir, _pause_human
+                cfg["queries"], cfg["filters"], cached, raw_dir, lambda: None
             )
         except EgoError as exc:
             print(f"중단: 검색 실패 — {exc}")
             return 1
         short = shortlist(cands, limit=args.limit)
-        print(f"검색 쪽수 {calls} · 실패 {failures}")
+        print(f"검색 쪽수 {calls}(새로 읽음 {cached.real_calls} · 원문 다시 씀 {cached.reused}) · 실패 {failures}")
         print(f"후보 {len(cands)} · 추림 {len(short)}")
         pairs = resolve(short, client)
         print(f"찾은 {len(pairs)}")

@@ -413,3 +413,26 @@ def test_episode_build_min_topic_long_videos_filters_channels(store: Store) -> N
     ep, _ = build_episode(store, _client(fake), KEY, episodes, topics, NOW)
 
     assert [c.channel_id for c in ep.channels] == [CH_A]
+
+
+def test_episode_build_drops_channel_that_turns_ineligible_after_refresh(
+    store: Store, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """새 지표를 받은 뒤 대상에서 빠진 채널(예: 적합도 미달)은 편에 넣지 않는다."""
+    fake = FakeYouTube()
+    fake.add_channel(CH_A, "가짜 가", 100, _simple(CH_A, 1000, "a"))
+    fake.add_channel(CH_B, "가짜 나", 100, _simple(CH_B, 3000, "b"))
+    fake.add_channel(CH_C, "가짜 다", 100, _simple(CH_C, 2000, "c"))
+    _seed(store, fake, [CH_A, CH_B, CH_C], [])
+    calls = {"n": 0}
+
+    def fake_eligible(*_args: object, **_kwargs: object) -> list[str]:
+        calls["n"] += 1
+        return [CH_A, CH_B, CH_C] if calls["n"] == 1 else [CH_A, CH_C]
+
+    monkeypatch.setattr("pipeline.episode.eligible_channels", fake_eligible)
+    monkeypatch.setattr("pipeline.publish_check.eligible_channels", fake_eligible)
+
+    ep, _ = build_episode(store, _client(fake), KEY, EPISODES, TOPICS, NOW)
+
+    assert [c.channel_id for c in ep.channels] == [CH_C, CH_A]

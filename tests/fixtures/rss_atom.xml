@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+<title>가짜 원자 피드</title>
+<entry><title>스마트 기기 신제품 리뷰</title><link href="https://news.example.test/b/1" rel="alternate"/><updated>2026-12-16T10:00:00+09:00</updated></entry>
+<entry><title>날씨 소식</title><link href="https://news.example.test/b/2"/><updated>2026-12-16T10:00:00+09:00</updated></entry>
+</feed>

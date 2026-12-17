@@ -129,3 +129,29 @@ describe("채널 상세 · 속한 편 소개 글", () => {
     expect(screen.queryByText(TAG)).not.toBeInTheDocument();
   });
 });
+
+describe("채널 상세 · 순서 (D50)", () => {
+  it("숫자 칸 · 기준 자료 구역은 소개 · 최근 영상 · 속한 편 뒤에 온다", () => {
+    const { site, channel } = load();
+    const { container } = render(<ChannelView site={site} channel={channel} />);
+    const intro = screen.getByText("소개");
+    const recent = screen.getByText("최근 영상");
+    const episodes = screen.getByText("속한 편");
+    const basis = screen.getByRole("heading", { name: "선정 기준 자료" });
+    const stat = screen.getByText("누적 조회수");
+    expect(container.textContent).toContain("TOP10 편을 고를 때 쓴 공개 수치입니다. YouTube 공식 지표가 아닌 자체 정리입니다.");
+    expect(intro.compareDocumentPosition(basis) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(recent.compareDocumentPosition(basis) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(episodes.compareDocumentPosition(basis) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(basis.compareDocumentPosition(stat) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("수락 전에도 기준 자료 구역 안에만 숫자 칸이 있다", () => {
+    const { site, channel } = load();
+    render(<ChannelView site={site} channel={channel} />);
+    const basis = screen.getByRole("heading", { name: "선정 기준 자료" }).closest("section");
+    expect(basis).not.toBeNull();
+    expect(basis!.textContent).toContain("누적 조회수");
+    expect(basis!.textContent).toContain("수락 뒤에만 보이는 칸");
+  });
+});

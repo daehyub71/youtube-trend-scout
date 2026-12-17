@@ -40,8 +40,24 @@ export function TopicsBrowser({ fields, topics }: { fields: FieldEntry[]; topics
         <p className="rounded-2xl border border-line bg-surface p-6 text-muted">「{q}」에 맞는 주제가 없습니다.</p>
       ) : null}
 
+      {needle || !topics.some((t) => t.status === "active") ? null : (
+        <section aria-labelledby="field-active" className="flex flex-col gap-4 rounded-[20px] border border-line bg-pink-soft p-5">
+          <h2 id="field-active" className="font-serif text-xl font-bold text-ink">
+            지금 집계 중
+          </h2>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {topics
+              .filter((t) => t.status === "active")
+              .map((topic) => (
+                <TopicCard key={topic.key} topic={topic} />
+              ))}
+          </div>
+        </section>
+      )}
+
       {fields.map((field) => {
-        const inField = visible.filter((t) => t.field === field.key);
+        // 집계 중 묶음에 이미 보인 주제는 검색이 아닐 때 분야 묶음에서 뺀다.
+        const inField = visible.filter((t) => t.field === field.key && (needle !== "" || t.status !== "active"));
         if (inField.length === 0) return null;
         return (
           <section key={field.key} aria-labelledby={`field-${field.key}`} className="flex flex-col gap-4">

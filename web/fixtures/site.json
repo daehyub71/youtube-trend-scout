@@ -269,10 +269,10 @@
       "asof": null
     },
     {
-      "key": "senior-life",
-      "label": "은퇴/시니어 라이프",
+      "key": "books",
+      "label": "책 리뷰",
       "field": "money",
-      "bg": "/topic-bg/senior-life.jpg",
+      "bg": "/topic-bg/books.jpg",
       "status": "planned",
       "channel_count": 0,
       "asof": null

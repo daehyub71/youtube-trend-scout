@@ -356,7 +356,8 @@ INTRO_A = (
     "산행 기록을 차분하게 올리는 채널입니다. "
     "처음 걷는 분들도 따라 하기 좋은 코스를 자세히 소개하고, 걷기 전 준비물과 날씨 확인 방법, 초보자가 챙기면 좋은 간단한 장비 목록도 함께 알려 줍니다. "
     "영상마다 걷는 길의 흐름을 천천히 보여 주어 화면만 봐도 산행 분위기를 짐작할 수 있고, 걷는 속도와 쉬는 지점도 함께 보입니다. "
-    "산 아래 마을의 식당 이야기와 긴 산행을 마친 뒤 쉬어 가기 좋은 장소도 종종 정리해 두어 다음 걸음을 차근차근 준비하는 데 실질적인 도움이 됩니다."
+    "산 아래 마을의 식당 이야기와 긴 산행을 마친 뒤 쉬어 가기 좋은 장소도 종종 정리해 두어 다음 걸음을 차근차근 준비하는 데 실질적인 도움이 됩니다. "
+    "계절마다 달라지는 길의 모습도 차분한 설명과 함께 담아 두어 같은 코스를 다시 걷고 싶은 분께도 잘 맞습니다."
 )
 
 
@@ -450,3 +451,72 @@ def test_export_site_each_episode_target_uses_own_conditions(world: Store, tmp_p
     )
     assert files[f"episodes/{EP}.json"]["criteria"]["target"] == "가짜 조건 하나"
     assert files[f"episodes/{ep2}.json"]["criteria"]["target"] == "가짜 조건 둘"
+
+
+def _fake_issue(month: str, topic: str, cid: str) -> dict[str, Any]:
+    """가짜 월간호 한 호(채널 이름 · id 는 가짜)."""
+    return {
+        "schema": "monthly/1",
+        "month": month,
+        "topic": {"key": topic, "name": "가짜 주제"},
+        "title": f"가짜 주제 · {month}호",
+        "test": True,
+        "published": "2027-02-02",
+        "period": {"start": f"{month}-01", "end": f"{month}-28"},
+        "note": "x",
+        "weeks": [],
+        "new_channels": [{"channel_id": cid, "title": "가짜 새 채널", "avatar_url": None}],
+        "signals": {"naver": None, "news": []},
+        "growth": None,
+    }
+
+
+def test_export_site_load_reports_reads_monthly_issues_and_index(tmp_path: pathlib.Path) -> None:
+    """monthly/ 의 색인과 호를 reports/<YYYY-MM>/ 아래로 읽고, 주간 파일은 내보내지 않는다. 허용 채널은 파일 안의 channel_id."""
+    from pipeline.export_site import load_reports
+
+    folder = tmp_path / "reports"
+    (folder / "2026-W51.json").parent.mkdir(parents=True)
+    (folder / "2026-W51.json").write_text(json.dumps({"week": "2026-W51"}), encoding="utf-8")
+    monthly = folder / "monthly"
+    (monthly / "2027-01").mkdir(parents=True)
+    index = {"issues": [{"month": "2027-01", "topic": "hiking", "name": "가짜 주제", "title": "x",
+                         "published": "2027-02-02", "test": True}]}
+    (monthly / "index.json").write_text(json.dumps(index), encoding="utf-8")
+    (monthly / "2027-01" / "hiking.json").write_text(
+        json.dumps(_fake_issue("2027-01", "hiking", "UCfakeZZZZZZZZZZZZZZZZZZ")), encoding="utf-8")
+    files, allowed = load_reports(folder)
+    assert set(files) == {"reports/index.json", "reports/2027-01/hiking.json"}
+    assert files["reports/index.json"] == index
+    assert allowed["reports/2027-01/hiking.json"] == {"UCfakeZZZZZZZZZZZZZZZZZZ"}
+    assert "reports/2026-W51.json" not in files
+    assert load_reports(tmp_path / "none") == ({}, {})
+    assert load_reports(folder / "no-monthly-here") == ({}, {})
+
+
+def test_export_site_load_reports_without_monthly_folder_is_empty(tmp_path: pathlib.Path) -> None:
+    """monthly 폴더가 없으면(주간 파일만 있어도) 리포트 없음."""
+    from pipeline.export_site import load_reports
+
+    folder = tmp_path / "reports"
+    folder.mkdir()
+    (folder / "2026-W51.json").write_text(json.dumps({"week": "2026-W51"}), encoding="utf-8")
+    assert load_reports(folder) == ({}, {})
+
+
+def test_export_site_episodes_newest_added_first(world: Store) -> None:
+    """편 설정에 나중에 넣은 편이 site.json 편 목록의 맨 앞(홈 「최신 TOP10 편」)에 온다."""
+    later = "hiking-later"
+    src = pathlib.Path(_cache()) / "episodes" / EP / "episode.json"
+    data = json.loads(src.read_text("utf-8"))
+    data["key"] = later
+    folder = pathlib.Path(_cache()) / "episodes" / later
+    folder.mkdir(parents=True)
+    (folder / "episode.json").write_text(json.dumps(data, ensure_ascii=False), "utf-8")
+    episodes = dict(EPISODES, **{later: dict(EPISODES[EP], title="나중 편 TOP10")})
+    bundles, _missing = load_bundles(pathlib.Path(_cache()) / "episodes", episodes)
+    files, _ = build_site(
+        world, episodes=episodes, topics=TOPIC_CFG, catalog=CATALOG,
+        ranking_public=False, bundles=bundles, now=NOW, intros=None,
+    )
+    assert [e["key"] for e in files["site.json"]["episodes"]] == [later, EP]

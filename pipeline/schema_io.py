@@ -129,6 +129,7 @@ def script_from_dict(d: dict[str, Any]) -> Script:
         intro=str(d["intro"]),
         cards=cards,
         outro=str(d["outro"]),
+        criteria_table=[dict(row) for row in d.get("criteria_table", [])],
     )
 
 

@@ -1,0 +1,95 @@
+{
+  "schema": "monthly/1",
+  "month": "2026-12",
+  "topic": {
+    "key": "hiking",
+    "name": "등산"
+  },
+  "title": "등산 · 2026년 12월호(시험)",
+  "test": true,
+  "published": "2027-01-02",
+  "period": {
+    "start": "2026-12-01",
+    "end": "2026-12-31"
+  },
+  "note": "가짜 자료입니다. AI로 요약 · 묶음을 쓰고 원문 범위 안에서 검사한 글입니다. 순위 · 성장 점수는 수락 전이라 싣지 않습니다.",
+  "weeks": [
+    {
+      "week": "2026-W50",
+      "buzz": {
+        "text": "가짜 화제 문장입니다. 지난주에도 겨울 산행 영상이 올라왔습니다. 실제 채널이 아닙니다.",
+        "videos": [
+          {
+            "video_id": "fakeRep0001",
+            "title": "가짜 산행 영상 1",
+            "channel_id": "UCfakeChannel00000000001",
+            "channel_title": "가짜 산행 채널",
+            "summary": "가짜 한 줄 요약입니다.",
+            "url": "https://www.youtube.com/watch?v=fakeRep0001"
+          }
+        ]
+      },
+      "clusters": [
+        {
+          "label": "겨울 설산",
+          "summary": "가짜 묶음 요약 한 문장입니다.",
+          "videos": [
+            {
+              "video_id": "fakeRep0002",
+              "title": "가짜 설산 영상",
+              "channel_id": "UCfakeChannel00000000001",
+              "channel_title": "가짜 산행 채널",
+              "summary": "가짜 요약.",
+              "url": "https://www.youtube.com/watch?v=fakeRep0002"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "week": "2026-W51",
+      "buzz": null,
+      "clusters": []
+    }
+  ],
+  "new_channels": [
+    {
+      "channel_id": "UCfakeChannel00000000001",
+      "title": "가짜 산행 채널",
+      "avatar_url": null
+    },
+    {
+      "channel_id": "UCfakeChannel00000000999",
+      "title": "가짜 새 채널",
+      "avatar_url": null
+    }
+  ],
+  "signals": {
+    "naver": {
+      "source": "네이버 데이터랩 검색어 트렌드",
+      "keyword": "등산",
+      "points": [
+        [
+          "2026-12-10",
+          42.1
+        ],
+        [
+          "2026-12-13",
+          38.5
+        ],
+        [
+          "2026-12-16",
+          51.0
+        ]
+      ]
+    },
+    "news": [
+      {
+        "title": "가짜 기사 제목",
+        "url": "https://example.com/fake-news-1",
+        "source": "가짜 언론",
+        "published": "2026-12-15"
+      }
+    ]
+  }
+}

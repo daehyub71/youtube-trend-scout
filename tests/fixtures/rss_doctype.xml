@@ -1,0 +1,3 @@
+<?xml version="1.0"?>
+<!DOCTYPE rss [<!ENTITY x "bomb">]>
+<rss version="2.0"><channel><item><title>&x; 등산</title><link>https://news.example.test/c/1</link></item></channel></rss>

@@ -183,3 +183,109 @@ class ChannelFile(ChannelSummary):
     series: list[SeriesPoint]  # 날짜 오름차순, 최대 30
     recent_videos: list[VideoWithViews]  # 최근 공개 20편(일반 · 쇼츠), 최신 먼저
     popular_videos: list[VideoWithViews]  # 일반 영상 조회수 상위 3
+
+
+# ── 주간 리포트 자료 (CACHE/reports · 계약 §2) — 숫자 없음(수락 전 모드) ──
+
+
+class ReportVideo(TypedDict):
+    """리포트에 나오는 영상 한 줄(VideoRef)."""
+
+    video_id: str
+    title: str  # 원래 제목
+    channel_id: str
+    channel_title: str
+    summary: str  # 한 줄 요약
+    url: str  # https://www.youtube.com/watch?v=…
+
+
+class ReportBuzz(TypedDict):
+    """이번 주 화제 글."""
+
+    text: str
+    videos: list[ReportVideo]
+
+
+class ReportCluster(TypedDict):
+    """같은 소재 영상 묶음."""
+
+    label: str
+    summary: str
+    videos: list[ReportVideo]
+
+
+class ReportNewChannel(TypedDict):
+    """이번 주 처음 잡힌 채널."""
+
+    channel_id: str
+    title: str
+    avatar_url: str
+
+
+class ReportNaverSignal(TypedDict):
+    """네이버 검색어 흐름(최근 12주 점)."""
+
+    source: str
+    keyword: str
+    points: list[list[str | float]]  # [기간 YYYY-MM-DD, 값]
+
+
+class ReportNews(TypedDict):
+    """언론 기사 한 줄."""
+
+    title: str
+    url: str
+    source: str
+    published: str  # YYYY-MM-DD
+
+
+class ReportSignals(TypedDict):
+    """주제별 외부 신호."""
+
+    naver: ReportNaverSignal | None
+    news: list[ReportNews]
+
+
+class ReportTopic(TypedDict):
+    """리포트의 주제 한 칸."""
+
+    key: str
+    name: str
+    buzz: ReportBuzz | None
+    clusters: list[ReportCluster]
+    new_channels: list[ReportNewChannel]
+    signals: ReportSignals
+    growth: None  # 수락 전에는 항상 null
+
+
+class ReportPeriod(TypedDict):
+    """리포트 기간(ISO 주 월~일)."""
+
+    start: str
+    end: str
+
+
+class ReportFile(TypedDict):
+    """reports/<week>.json."""
+
+    week: str
+    title: str
+    published: str
+    period: ReportPeriod
+    note: str
+    topics: list[ReportTopic]
+
+
+class ReportIndexEntry(TypedDict):
+    """reports/index.json 의 한 줄."""
+
+    week: str
+    title: str
+    published: str
+    topics: list[str]
+
+
+class ReportIndex(TypedDict):
+    """reports/index.json (최신 주가 앞)."""
+
+    reports: list[ReportIndexEntry]

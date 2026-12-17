@@ -13,7 +13,7 @@ from pipeline.writer import build_prompt, parse_answer, write_cards
 
 IDS = ["UC" + c * 22 for c in "ABC"]
 FORBIDDEN: dict[str, list[str]] = {"appearance": ["예쁜"], "claims": ["1위"]}
-TAIL = "처음 걷는 분들도 따라 하기 좋은 산행 기록을 꾸준히 올리고 있어서 자주 찾게 되는 채널입니다. 코스 정보와 준비물을 차분하게 정리해 주는 편이라 주말에 처음 산을 찾는 사람이 참고하기에 좋은 기록이 많고, 장비와 날씨 정보도 함께 적어 두어 산행 전에 미리 확인하기 편합니다."
+TAIL = "처음 걷는 분들도 따라 하기 좋은 산행 기록을 꾸준히 올리고 있어서 자주 찾게 되는 채널입니다. 코스 정보와 준비물을 차분하게 정리해 주는 편이라 주말에 처음 산을 찾는 사람이 참고하기에 좋은 기록이 많고, 장비와 날씨 정보도 함께 적어 두어 산행 전에 미리 확인하기 편합니다. 같은 코스를 계절마다 다시 걸어 보는 시리즈도 이어 가고 있어서 한 곳을 오래 기억하게 만드는 힘이 있습니다. 하산 뒤 식사 장면과 동네 이야기를 함께 담아 산 밖의 일상까지 보는 재미도 있고, 다음 산행 코스를 고를 때도 참고할 만한 정보가 많습니다."
 OK = {"features": ["가짜특징", "테스트태그", "예시표현"], "body": "가짜 소개 문장입니다. 두 번째 문장입니다. " + TAIL, "recommend": "산 길을 걷고 싶다면 보기 좋습니다."}
 CTX = {
     cid: {"description": "1박 2일 산행", "video_titles": ["북한산 「능선 종주」 완주"]} for cid in IDS
@@ -68,7 +68,30 @@ def test_writer_prompt_has_rules_channels_and_json_format() -> None:
     assert "북한산 「능선 종주」 완주" in prompt
     assert IDS[0] in prompt
     assert '"features"' in prompt and '"recommend"' in prompt
-    assert "소개 글: 150~300자, 3~4문장" in prompt
+    assert "소개 글: 300~450자, 4~6문장" in prompt
+
+
+def test_writer_prompt_adds_representative_video_summaries() -> None:
+    """대표 영상 요약이 넘어오면 채널 자료 줄로 넣고, 없으면 그 줄을 쓰지 않는다."""
+    with_sum = build_prompt(EP, CTX, [IDS[0]], summaries={IDS[0]: ["겨울 설산 종주 기록"]})
+    assert "대표 영상 요약:" in with_sum
+    assert "- 겨울 설산 종주 기록" in with_sum
+    without = build_prompt(EP, CTX, [IDS[0]])
+    assert "대표 영상 요약:" not in without
+
+
+def test_writer_summaries_for_episode_reads_cache_by_topic(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """편 키 → 주제 → CACHE/summaries/<주제>.json 에서 채널별 요약을 최대 3편 모은다."""
+    from pipeline import writer
+
+    folder = tmp_path / "summaries"
+    folder.mkdir()
+    videos = {f"v{i}": {"channel_id": IDS[0], "summary": f"요약 {i}"} for i in range(4)}
+    (folder / "hiking.json").write_text(json.dumps({"videos": videos}, ensure_ascii=False), encoding="utf-8")
+    monkeypatch.setattr(writer, "cache_dir", lambda: tmp_path)
+    got = writer.summaries_for_episode("hiking-longform")
+    assert got == {IDS[0]: ["요약 0", "요약 1", "요약 2"]}
+    assert writer.summaries_for_episode("없는-편") == {}
 
 
 def test_writer_parse_answer_handles_code_fence_and_chatter() -> None:
@@ -215,3 +238,17 @@ def test_writer_gemini_web_reports_missing_input_box_as_blocked() -> None:
     source = GEMINI_SCRIPT.read_text(encoding="utf-8")
     assert "입력칸이 안 보인다 — 로그인 · 사람 확인 화면일 수 있다" in source
     assert "waitForSelector" in source
+
+
+def test_writer_script_txt_prints_criteria_table_after_outro() -> None:
+    """script.txt: 아웃트로 뒤에 [선정 기준 자료] 표를 낸다(10위 → 1위)."""
+    from pipeline.script import assemble
+    from pipeline.writer import _script_txt
+
+    written = {cid: {"features": ["가", "나", "다"], "body": "x", "recommend": "y"} for cid in IDS}
+    script = assemble(EP, written)
+    text = _script_txt(script, EP, {})
+    assert "[선정 기준 자료]" in text
+    assert text.index("[아웃트로]") < text.index("[선정 기준 자료]")
+    assert text.index("3위 ") < text.index("1위 ")
+    assert "구독자 10명" in text

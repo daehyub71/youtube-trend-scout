@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import pathlib
 import urllib.parse
 from collections.abc import Callable
@@ -229,3 +230,25 @@ def test_discover_admit_uses_empty_handle_for_channel_href(tmp_path: pathlib.Pat
         stats = ChannelStats(CH_A, "가짜 등산 채널", "", 5000, 1, 1, "2020-01-01T00:00:00Z", "KR")
         counts = admit([(Candidate(f"/channel/{CH_A}", "g", 1, 5000, 1, ("q1",)), stats)], store, "hiking", NOW, UNSAFE)
         assert counts["new"] == 1
+
+
+def test_discover_cached_search_reuses_same_day_pages(tmp_path: pathlib.Path) -> None:
+    """같은 검색어 · 필터의 원문이 있으면 브라우저를 부르지 않고 다시 쓴다(D52)."""
+    from pipeline.discover import CachedSearch
+
+    calls: list[tuple[str, str]] = []
+    pauses: list[int] = []
+
+    def fake_search(query: str, filter_name: str, out_path: pathlib.Path) -> tuple[list[Any], list[Any]]:
+        calls.append((query, filter_name))
+        out_path.write_text(json.dumps({"q": query, "fn": filter_name, "vids": [], "chans": []}), "utf-8")
+        return [], []
+
+    cached = CachedSearch(fake_search, lambda: pauses.append(1))
+    first = tmp_path / "00_none.json"
+    cached("가짜 검색어", "none", first)
+    cached("가짜 검색어", "none", first)  # 원문 다시 씀
+    cached("다른 검색어", "none", first)  # 검색어가 달라 새로 읽음
+    assert calls == [("가짜 검색어", "none"), ("다른 검색어", "none")]
+    assert cached.reused == 1 and cached.real_calls == 2
+    assert pauses == [1]  # 실제로 읽을 때만, 첫 쪽 앞에서는 쉬지 않는다

@@ -4,6 +4,7 @@
 """
 
 from dataclasses import dataclass, field
+from typing import Any
 
 EPISODE_SCHEMA = "episode/1"
 SCRIPT_SCHEMA = "script/1"
@@ -93,3 +94,4 @@ class Script:
     intro: str
     cards: list[ScriptCard]  # 10위 → 1위 순서
     outro: str
+    criteria_table: list[dict[str, Any]] = field(default_factory=list)  # 아웃트로 뒤 자료표, 10위 → 1위(D51)

@@ -8,6 +8,7 @@ from typing import Any
 
 import pytest
 
+from pipeline import script_gate
 from pipeline.schema import (
     EPISODE_SCHEMA,
     Episode,
@@ -31,7 +32,7 @@ FORBIDDEN: dict[str, list[str]] = {
 REAL_FORBIDDEN: dict[str, list[str]] = json.loads(
     (Path(__file__).resolve().parents[1] / "config" / "forbidden_words.json").read_text(encoding="utf-8")
 )
-TAIL = "처음 걷는 분들도 따라 하기 좋은 산행 기록을 꾸준히 올리고 있어서 자주 찾게 되는 채널입니다. 코스 정보와 준비물을 차분하게 정리해 주는 편이라 주말에 처음 산을 찾는 사람이 참고하기에 좋은 기록이 많고, 장비와 날씨 정보도 함께 적어 두어 산행 전에 미리 확인하기 편합니다."
+TAIL = "처음 걷는 분들도 따라 하기 좋은 산행 기록을 꾸준히 올리고 있어서 자주 찾게 되는 채널입니다. 코스 정보와 준비물을 차분하게 정리해 주는 편이라 주말에 처음 산을 찾는 사람이 참고하기에 좋은 기록이 많고, 장비와 날씨 정보도 함께 적어 두어 산행 전에 미리 확인하기 편합니다. 같은 코스를 계절마다 다시 걸어 보는 시리즈도 이어 가고 있어서 한 곳을 오래 기억하게 만드는 힘이 있습니다. 하산 뒤 식사 장면과 동네 이야기를 함께 담아 산 밖의 일상까지 보는 재미도 있고, 다음 산행 코스를 고를 때도 참고할 만한 정보가 많습니다."
 OK_BODY = "가짜 소개 문장입니다. 두 번째 문장입니다. " + TAIL
 OK_REC = "산 길을 천천히 걷고 싶다면 보기 좋습니다."
 
@@ -174,13 +175,13 @@ def _body_of(sentences: int, length: int) -> str:
 
 
 def test_gate_body_length_and_sentence_count() -> None:
-    """⑤ 소개는 150~300자, 3~4문장. 경계: 149자 실패 · 150자 통과 · 2문장 실패 · 5문장 실패."""
-    assert _check(_card(body=_body_of(3, 150))) == []
-    assert _check(_card(body=_body_of(3, 300))) == []
-    assert any("body 길이" in p for p in _check(_card(body=_body_of(3, 149))))
-    assert any("body 길이" in p for p in _check(_card(body=_body_of(3, 301))))
-    assert any("body 문장 수" in p for p in _check(_card(body=_body_of(2, 200))))
-    assert any("body 문장 수" in p for p in _check(_card(body=_body_of(5, 200))))
+    """⑤ 소개는 300~450자, 4~6문장. 경계: 299자 실패 · 300자 통과 · 450자 통과 · 451자 실패 · 3문장 실패 · 7문장 실패."""
+    assert _check(_card(body=_body_of(4, 300))) == []
+    assert _check(_card(body=_body_of(6, 450))) == []
+    assert any("body 길이" in p for p in _check(_card(body=_body_of(4, 299))))
+    assert any("body 길이" in p for p in _check(_card(body=_body_of(4, 451))))
+    assert any("body 문장 수" in p for p in _check(_card(body=_body_of(3, 350))))
+    assert any("body 문장 수" in p for p in _check(_card(body=_body_of(7, 400))))
     assert any("body" in p for p in _check(_card(body="짧은 소개입니다.")))
 
 
@@ -198,8 +199,9 @@ def test_gate_quoted_title_must_exist_in_context() -> None:
     assert any("인용" in p or "제목" in p for p in bad)
 
 
-def test_gate_check_script_flags_cards_and_reading_length() -> None:
-    """check_script: 채널별 문제 목록 + 낭독 길이(300~540자) 검사."""
+def test_gate_check_script_flags_cards_and_reading_length(monkeypatch: pytest.MonkeyPatch) -> None:
+    """check_script: 채널별 문제 목록 + 낭독 길이 검사(범위는 이 테스트에서 좁게 바꾼다)."""
+    monkeypatch.setattr(script_gate, "READING_LEN", (1000, 2000))
     ep = Episode(
         schema=EPISODE_SCHEMA,
         key="k",

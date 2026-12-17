@@ -8,7 +8,7 @@ import { useState } from "react";
 const NAV = [
   { key: "topics", label: "주제", href: "/topics/" },
   { key: "episodes", label: "TOP10 편", href: "/episodes/" },
-  { key: "reports", label: "주간 리포트", href: "/reports/" },
+  { key: "reports", label: "월간호", href: "/reports/" },
   { key: "about", label: "안내", href: "/about/" },
 ] as const;
 

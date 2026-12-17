@@ -284,6 +284,16 @@
       ],
       "google_term": "노후준비",
       "supply_query": "은퇴 후 일상"
+    },
+    "books": {
+      "naver_keywords": [
+        "책 추천",
+        "독서",
+        "베스트셀러",
+        "서평"
+      ],
+      "google_term": "책 추천",
+      "supply_query": "책 리뷰"
     }
   }
 }

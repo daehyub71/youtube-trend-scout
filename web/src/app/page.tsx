@@ -4,7 +4,8 @@ import type { ReactNode } from "react";
 import { EpisodeCard } from "@/components/EpisodeCard";
 import { Hero } from "@/components/Hero";
 import { ConditionChips, type ConditionChipItem } from "@/components/home/ConditionChips";
-import { getSite, getTopic, listTopicKeys } from "@/lib/data";
+import { monthText } from "@/components/report/reportModel";
+import { getSite, getTopic, latestReportIssues, listTopicKeys } from "@/lib/data";
 import { availableChips, toQuery, type Conditions } from "@/lib/filter";
 import type { TopicEntry } from "@/lib/types";
 
@@ -33,6 +34,7 @@ function DashedCard({ title, children }: { title: string; children: ReactNode })
  */
 export default function HomePage() {
   const site = getSite();
+  const latest = latestReportIssues();
   const activeCount = site.topics.filter((t) => t.status === "active").length;
   const newest = site.episodes[0];
   const newestTopic: TopicEntry | undefined = site.topics.find((t) => t.key === newest?.topic);
@@ -55,11 +57,17 @@ export default function HomePage() {
   for (const a of chips.age) add(`${a.label} · 본인 표현`, { age: a.value });
   for (const g of chips.group) add(`${g.label} · 본인 표현`, { group: g.value });
 
-  // 분야 열 7개, 열마다 주제 2개.
+  // 분야 열 7개, 열마다 주제 2개 — 집계 중인 주제를 앞에.
   const columns = site.fields.map((field) => ({
     field,
-    topics: site.topics.filter((t) => t.field === field.key).slice(0, 2),
+    topics: site.topics
+      .filter((t) => t.field === field.key)
+      .sort((a, b) => Number(b.status === "active") - Number(a.status === "active"))
+      .slice(0, 2),
   }));
+  // 최신 편 하나는 크게, 다음 두 편은 옆에. 모자라면 빈 자리 카드.
+  const nextEpisodes = site.episodes.slice(1, 3);
+  const bgOf = (topicKey: string) => site.topics.find((t) => t.key === topicKey)?.bg ?? FALLBACK_BG;
 
   return (
     <>
@@ -73,7 +81,7 @@ export default function HomePage() {
           주제와 조건으로
         </h1>
         <p className="max-w-xl text-lg text-muted">
-          「요즘 뜨는 바이브코딩 유튜버」처럼 주제를 고르고 조건을 붙이면, 공개 수치로 직접 모은 채널이 나옵니다.
+          「요즘 뜨는 AI 활용 유튜버」 「요즘 뜨는 책 리뷰 유튜버」처럼 주제를 고르고 조건을 붙이면, 공개 수치로 직접 모은 채널이 나옵니다.
         </p>
         <div className="mb-14 mt-2 flex flex-wrap gap-3">
           <Link href="/topics/" className="whitespace-nowrap rounded-full bg-accent px-6 py-3 font-bold text-white hover:bg-accent-strong">
@@ -116,12 +124,17 @@ export default function HomePage() {
             ) : (
               <DashedCard title="첫 편을 준비하고 있습니다">주제 레이더 후보에서 고릅니다</DashedCard>
             )}
-            <DashedCard title="다음 편 준비 중">주제 레이더 후보에서 고릅니다</DashedCard>
-            <DashedCard title="보고 싶은 주제가 있나요?">
+            {nextEpisodes.map((episode) => (
+              <EpisodeCard key={episode.key} episode={episode} bg={bgOf(episode.topic)} rankingPublic={site.ranking_public} />
+            ))}
+            {nextEpisodes.length < 1 ? <DashedCard title="다음 편 준비 중">주제 레이더 후보에서 고릅니다</DashedCard> : null}
+            {nextEpisodes.length < 2 ? (
+              <DashedCard title="보고 싶은 주제가 있나요?">
               <Link href="/about/#request" className="font-bold text-teal">
-                주제 요청하기 →
-              </Link>
-            </DashedCard>
+                  주제 요청하기 →
+                </Link>
+              </DashedCard>
+            ) : null}
           </div>
         </section>
 
@@ -154,9 +167,11 @@ export default function HomePage() {
             <p className="text-sm text-muted">주제 레이더를 준비하고 있습니다 — 검색 관심도 신호가 모이면 여기에 보입니다</p>
           </section>
           <Link href="/reports/" className="flex flex-col gap-3 rounded-[18px] border border-line bg-pink-soft p-6 hover:border-pink">
-            <span className="text-sm font-bold text-accent">주간 리포트</span>
-            <strong className="text-lg text-ink">첫 리포트 준비 중</strong>
-            <span className="text-sm font-bold text-teal">리포트 보기 →</span>
+            <span className="text-sm font-bold text-accent">최신 월간호</span>
+            <strong className="text-lg text-ink">
+              {latest.length > 0 ? `${monthText(latest[0].month)}호 · 주제 ${latest.length}개` : "첫 월간호 준비 중"}
+            </strong>
+            <span className="text-sm font-bold text-teal">월간호 보기 →</span>
           </Link>
         </div>
       </div>

@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 from typing import Any
 
@@ -17,6 +18,7 @@ from pipeline.store import Store
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 _AI_SOURCE_VALUES = ("ai",)
 _AI_KEYS = ("inferred",)
+WATCH_PREFIX = "https://www.youtube.com/watch?v="
 
 
 def _rule_labels() -> dict[tuple[str, str], str]:
@@ -49,6 +51,20 @@ def public_tags(store: Store, channel_id: str) -> list[dict[str, str]]:
         }
         for t in store.self_tags(channel_id)
     ]
+
+
+_URL_RE = re.compile(r"https?://\S+")
+
+
+def _has_contact(text: str) -> bool:
+    """연락처 · 계좌번호가 남았는가.
+
+    공백 없는 주소 하나면 경로 · 쿼리의 숫자(기사 번호 등)는 계좌번호로 보지 않고 이메일만 본다.
+    """
+    if _URL_RE.fullmatch(text):
+        bare = re.sub(r"\d", "", text)
+        return strip_contacts(bare) != bare
+    return strip_contacts(text) != text
 
 
 def check_public(
@@ -105,7 +121,7 @@ def check_public(
         elif isinstance(node, list):
             for idx, value in enumerate(node):
                 walk(value, f"{path}[{idx}]")
-        elif isinstance(node, str) and strip_contacts(node) != node:
+        elif isinstance(node, str) and _has_contact(node):
             problems.append(f"{path}: 연락처 · 계좌번호가 남아 있다")
 
     walk(data, "$")
@@ -150,7 +166,9 @@ def check_site(
                     problems.append(f"{path}.{key}: AI 추정 표시가 있다")
                 if key in NEVER_PUBLIC_KEYS and not (key == "status" and in_topic_row):
                     problems.append(f"{path}.{key}: 공개하지 않는 키가 있다")
-                if not ranking_public and key in RANKING_ONLY_KEYS:
+                if not ranking_public and key in RANKING_ONLY_KEYS and not _report_growth_null(
+                    file_path, key, node[key]
+                ):
                     problems.append(f"{path}.{key}: 수락 전에는 순위 · 계산 키를 낼 수 없다")
             if node.get("source") in _AI_SOURCE_VALUES:
                 problems.append(f"{path}.source: AI 추정 표시가 있다")
@@ -172,9 +190,74 @@ def check_site(
         elif isinstance(node, list):
             for idx, value in enumerate(node):
                 walk(value, f"{path}[{idx}]", file_path, allow, in_topic_row)
-        elif isinstance(node, str) and strip_contacts(node) != node:
+        elif isinstance(node, str) and _has_contact(node):
             problems.append(f"{path}: 연락처 · 계좌번호가 남아 있다")
 
     for file_path, data in files.items():
         walk(data, file_path, file_path, allowed.get(file_path, set()), False)
+    problems.extend(check_reports({p: d for p, d in files.items() if p.startswith("reports/")}))
+    return problems
+
+
+def _report_growth_null(file_path: str, key: str, value: Any) -> bool:
+    """리포트 파일의 growth 가 null 이면 수락 전에도 허용한다(계약 §2: 항상 null)."""
+    return file_path.startswith("reports/") and key == "growth" and value is None
+
+
+def _walk_numbers(node: Any, path: str, out: list[str]) -> None:
+    """리포트 자료에서 숫자 값의 경로를 모은다(bool 은 제외)."""
+    if isinstance(node, dict):
+        for key, value in node.items():
+            _walk_numbers(value, f"{path}.{key}", out)
+    elif isinstance(node, list):
+        for idx, value in enumerate(node):
+            _walk_numbers(value, f"{path}[{idx}]", out)
+    elif isinstance(node, (int, float)) and not isinstance(node, bool):
+        out.append(path)
+
+
+def check_reports(reports: dict[str, Any]) -> list[str]:
+    """주간 리포트 자료를 검사한다. 빈 목록이면 통과.
+
+    검사: ① 순위 · 평균 · 합계 · 구독자 · 조회수 키가 없다 ② growth 는 null ③ 숫자 값은
+    네이버 흐름 점(signals.naver.points) 안에만 있다 ④ 영상 주소는 youtube.com watch,
+    기사 주소는 https.
+
+    Args:
+        reports: 상대 경로(reports/…) → 리포트 자료.
+
+    Returns:
+        문제 문구 목록(경로와 키 이름만 넣는다).
+    """
+    problems: list[str] = []
+    banned = {
+        "rank", "avg_views_recent", "total_views_recent", "total_views", "subscribers",
+        "views", "view_count", "subscriber_count", "n_used", "score", "delta",
+    }
+    for file_path, data in reports.items():
+        numbers: list[str] = []
+        _walk_numbers(data, file_path, numbers)
+        for path in numbers:
+            if ".signals.naver.points" not in path:
+                problems.append(f"{path}: 리포트에는 숫자를 싣지 않는다")
+
+        def walk(node: Any, path: str) -> None:
+            if isinstance(node, dict):
+                for key, value in node.items():
+                    if key in banned:
+                        problems.append(f"{path}.{key}: 리포트에 순위 · 조회수 키가 있다")
+                    if key == "growth" and value is not None:
+                        problems.append(f"{path}.growth: 수락 전에는 null 이어야 한다")
+                    if key == "url" and isinstance(value, str):
+                        if ".videos" in path:
+                            if not value.startswith(WATCH_PREFIX):
+                                problems.append(f"{path}.url: 영상 주소가 유튜브 watch 가 아니다")
+                        elif not value.startswith("https://"):
+                            problems.append(f"{path}.url: 기사 주소가 https 가 아니다")
+                    walk(value, f"{path}.{key}")
+            elif isinstance(node, list):
+                for idx, value in enumerate(node):
+                    walk(value, f"{path}[{idx}]")
+
+        walk(data, file_path)
     return problems

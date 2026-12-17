@@ -182,6 +182,15 @@ def build_episode(
         stats_by_id[stats.channel_id] = stats
         metrics_by_id[stats.channel_id] = metrics
 
+    # 새 지표로 적합도 · 최근성이 바뀌어 대상에서 빠진 채널은 편에 넣지 않는다.
+    still = set(eligible_channels(store, episode_key, episodes, topics))
+    turned = [cid for cid in metrics_by_id if cid not in still]
+    for cid in turned:
+        del metrics_by_id[cid]
+        del stats_by_id[cid]
+    if turned:
+        print(f"새 지표로 대상에서 빠짐 {len(turned)}곳")
+
     ranked = rank(list(metrics_by_id.values()))
     if not ranked:
         raise ValueError("편 대상 채널의 최신 지표를 하나도 받지 못했다")

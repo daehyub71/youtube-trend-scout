@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- 매일 06:30 (맥 로컬 시각) 일일 스냅샷. __ROOT__ 는 저장소 절대 경로, __HOME__ 은 홈 폴더로 바뀐다. 설치: scripts/install_launchd.sh install -->
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.youtube-trend-scout.daily</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/bin/bash</string>
+        <string>__ROOT__/scripts/daily_snapshot.sh</string>
+    </array>
+    <key>WorkingDirectory</key>
+    <string>__ROOT__</string>
+    <key>StartCalendarInterval</key>
+    <dict>
+        <key>Hour</key><integer>6</integer>
+        <key>Minute</key><integer>30</integer>
+    </dict>
+    <key>AbandonProcessGroup</key>
+    <true/>
+    <key>RunAtLoad</key>
+    <false/>
+    <key>StandardOutPath</key>
+    <string>__HOME__/.cache/youtube-trend-scout/logs/launchd-daily.out</string>
+    <key>StandardErrorPath</key>
+    <string>__HOME__/.cache/youtube-trend-scout/logs/launchd-daily.err</string>
+</dict>
+</plist>

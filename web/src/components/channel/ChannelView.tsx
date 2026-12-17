@@ -79,86 +79,38 @@ export function ChannelView({ site, channel: raw }: { site: SiteIndex; channel: 
         </div>
       </section>
 
-      <div className="mx-auto flex max-w-[1200px] flex-col gap-6 px-6 py-8">
-        <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
-          <StatCard
-            label="구독자"
-            value={channel.subscribers === null ? "비공개" : compactCount(channel.subscribers)}
-            sub={channel.subscribers === null ? "유튜브 공개 설정" : `유튜브 공개 수치 · ${dateText}`}
-          />
-          <StatCard label="누적 조회수" value={compactCount(channel.total_views)} sub={`유튜브 공개 수치 · ${dateText}`} />
-          <StatCard
-            label="일반 / 쇼츠"
-            value={`${formatNumber(channel.long_count)} / ${formatNumber(channel.short_count)}`}
-            sub={longFocus ? "긴 영상 중심" : `유튜브 공개 수치 · ${dateText}`}
-          />
-          <StatCard label={fourth.label} value={fourth.value} sub={`유튜브 공개 수치 · ${dateText}`} />
-        </div>
-
-        {ranked ? null : (
-          <p className="rounded-xl bg-lavender-soft px-4 py-2.5 text-sm text-muted">
-            수락 뒤에만 보이는 칸: 최근 10편 총 조회수 · 속한 편 순위
-          </p>
-        )}
-
+      <div className="mx-auto flex max-w-[1200px] flex-col gap-10 px-6 py-8">
         <div className="flex flex-col gap-6 lg:flex-row">
           <div className="flex min-w-0 flex-1 flex-col gap-5">
-            <section className="flex flex-col gap-3 rounded-2xl border border-line bg-surface p-5">
-              <div className="flex flex-wrap justify-between gap-2">
-                <strong className="text-base text-ink">구독자 추이</strong>
-                <span className="text-xs text-muted">매일 스냅샷 · 최근 30일</span>
-              </div>
-              <SubscriberChart series={channel.series} />
+            <section className="flex flex-col gap-2.5 rounded-2xl border border-line bg-surface p-5">
+              <strong className="text-base text-ink">소개</strong>
+              <p className="whitespace-pre-line text-sm leading-relaxed text-ink">{channel.description}</p>
             </section>
             <section className="flex flex-col gap-3 rounded-2xl border border-line bg-surface p-5">
-              <div className="flex flex-wrap justify-between gap-2">
-                <strong className="text-base text-ink">최근 영상 {channel.recent_videos.length}편 조회수</strong>
-                <span className="flex flex-wrap gap-3 text-xs text-muted">
-                  <span>
-                    <span className="text-accent">■</span> 터진 영상
-                  </span>
-                  <span>
-                    <span className="text-[#C9B6E2]">■</span> 쇼츠
-                  </span>
-                </span>
-              </div>
-              <RecentVideosChart recent={channel.recent_videos} popular={channel.popular_videos} />
+              <strong className="text-base text-ink">최근 영상</strong>
+              {channel.recent_videos.length === 0 ? (
+                <span className="text-sm text-muted">최근 영상이 없습니다</span>
+              ) : (
+                <ul className="flex flex-col gap-2.5">
+                  {channel.recent_videos.map((video) => (
+                    <li key={video.video_id} className="flex flex-wrap items-baseline gap-x-2 text-sm">
+                      <a
+                        href={`https://www.youtube.com/watch?v=${video.video_id}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-ink hover:text-accent"
+                      >
+                        {video.title}
+                      </a>
+                      <span className="text-xs text-muted">{formatDate(video.published_at)}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </section>
           </div>
 
           <aside className="flex w-full flex-col gap-4 lg:w-[320px] lg:shrink-0">
-            <div className="flex flex-col gap-2.5 rounded-2xl border border-line bg-surface p-5">
-              <strong className="text-base text-ink">소개</strong>
-              <p className="whitespace-pre-line text-sm leading-relaxed text-ink">{channel.description}</p>
-            </div>
-            <div className="flex flex-col gap-3 rounded-2xl border border-line bg-surface p-5">
-              <strong className="text-base text-ink">터진 영상</strong>
-              {channel.popular_videos.map((video) => (
-                <a
-                  key={video.video_id}
-                  href={`https://www.youtube.com/watch?v=${video.video_id}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex items-center gap-2.5 hover:text-accent"
-                >
-                  <div className="w-24 shrink-0">
-                    {/* eslint-disable-next-line @next/next/no-img-element -- 정적 내보내기 + 외부 그림 */}
-                    <img
-                      src={thumbUrl(video.video_id)}
-                      alt=""
-                      loading="lazy"
-                      width={96}
-                      height={54}
-                      className="aspect-video w-full rounded-lg bg-pink-soft object-cover"
-                    />
-                  </div>
-                  <span className="flex min-w-0 flex-col text-[13px] leading-snug">
-                    <span className="line-clamp-2 text-ink">{video.title}</span>
-                    <span className="tnum text-muted">{compactCount(video.views)}회</span>
-                  </span>
-                </a>
-              ))}
-            </div>
             <div className="flex flex-col gap-2.5 rounded-2xl border border-line bg-surface p-5">
               <strong className="text-base text-ink">속한 편</strong>
               {channel.episodes.length === 0 ? (
@@ -181,6 +133,93 @@ export function ChannelView({ site, channel: raw }: { site: SiteIndex; channel: 
             </div>
           </aside>
         </div>
+
+        <section className="flex flex-col gap-6 border-t border-line pt-8">
+          <div className="flex flex-col gap-1.5">
+            <h2 className="font-serif text-2xl font-bold text-ink">선정 기준 자료</h2>
+            <p className="text-sm text-muted">
+              TOP10 편을 고를 때 쓴 공개 수치입니다. YouTube 공식 지표가 아닌 자체 정리입니다.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
+            <StatCard
+              label="구독자"
+              value={channel.subscribers === null ? "비공개" : compactCount(channel.subscribers)}
+              sub={channel.subscribers === null ? "유튜브 공개 설정" : `유튜브 공개 수치 · ${dateText}`}
+            />
+            <StatCard label="누적 조회수" value={compactCount(channel.total_views)} sub={`유튜브 공개 수치 · ${dateText}`} />
+            <StatCard
+              label="일반 / 쇼츠"
+              value={`${formatNumber(channel.long_count)} / ${formatNumber(channel.short_count)}`}
+              sub={longFocus ? "긴 영상 중심" : `유튜브 공개 수치 · ${dateText}`}
+            />
+            <StatCard label={fourth.label} value={fourth.value} sub={`유튜브 공개 수치 · ${dateText}`} />
+          </div>
+
+          {ranked ? null : (
+            <p className="rounded-xl bg-lavender-soft px-4 py-2.5 text-sm text-muted">
+              수락 뒤에만 보이는 칸: 최근 10편 총 조회수 · 속한 편 순위
+            </p>
+          )}
+
+          <div className="flex flex-col gap-6 lg:flex-row">
+            <div className="flex min-w-0 flex-1 flex-col gap-5">
+              <section className="flex flex-col gap-3 rounded-2xl border border-line bg-surface p-5">
+                <div className="flex flex-wrap justify-between gap-2">
+                  <strong className="text-base text-ink">구독자 추이</strong>
+                  <span className="text-xs text-muted">매일 스냅샷 · 최근 30일</span>
+                </div>
+                <SubscriberChart series={channel.series} />
+              </section>
+              <section className="flex flex-col gap-3 rounded-2xl border border-line bg-surface p-5">
+                <div className="flex flex-wrap justify-between gap-2">
+                  <strong className="text-base text-ink">최근 영상 {channel.recent_videos.length}편 조회수</strong>
+                  <span className="flex flex-wrap gap-3 text-xs text-muted">
+                    <span>
+                      <span className="text-accent">■</span> 터진 영상
+                    </span>
+                    <span>
+                      <span className="text-[#C9B6E2]">■</span> 쇼츠
+                    </span>
+                  </span>
+                </div>
+                <RecentVideosChart recent={channel.recent_videos} popular={channel.popular_videos} />
+              </section>
+            </div>
+
+            <aside className="flex w-full flex-col gap-4 lg:w-[320px] lg:shrink-0">
+              <div className="flex flex-col gap-3 rounded-2xl border border-line bg-surface p-5">
+                <strong className="text-base text-ink">터진 영상</strong>
+                {channel.popular_videos.map((video) => (
+                  <a
+                    key={video.video_id}
+                    href={`https://www.youtube.com/watch?v=${video.video_id}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center gap-2.5 hover:text-accent"
+                  >
+                    <div className="w-24 shrink-0">
+                      {/* eslint-disable-next-line @next/next/no-img-element -- 정적 내보내기 + 외부 그림 */}
+                      <img
+                        src={thumbUrl(video.video_id)}
+                        alt=""
+                        loading="lazy"
+                        width={96}
+                        height={54}
+                        className="aspect-video w-full rounded-lg bg-pink-soft object-cover"
+                      />
+                    </div>
+                    <span className="flex min-w-0 flex-col text-[13px] leading-snug">
+                      <span className="line-clamp-2 text-ink">{video.title}</span>
+                      <span className="tnum text-muted">{compactCount(video.views)}회</span>
+                    </span>
+                  </a>
+                ))}
+              </div>
+            </aside>
+          </div>
+        </section>
       </div>
     </>
   );

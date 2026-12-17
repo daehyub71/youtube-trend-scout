@@ -44,10 +44,14 @@ PLAIN_END_RE: Final[re.Pattern[str]] = re.compile(r"(?<!니)다(?:[.!?]+|$)")
 
 FEATURE_COUNT: Final[int] = 3
 FEATURE_LEN: Final[tuple[int, int]] = (2, 10)
-BODY_LEN: Final[tuple[int, int]] = (150, 300)
-BODY_SENTENCES: Final[tuple[int, int]] = (3, 4)
+BODY_LEN: Final[tuple[int, int]] = (300, 450)
+BODY_SENTENCES: Final[tuple[int, int]] = (4, 6)
 RECOMMEND_LEN: Final[tuple[int, int]] = (15, 60)
-READING_LEN: Final[tuple[int, int]] = (300, 540)
+# 카드 낭독 = 「N위는 ○○입니다. 소개 추천」: 이름 2~30자, 머리말 12자 · 사이 공백 1자 포함
+READING_LEN: Final[tuple[int, int]] = (
+    BODY_LEN[0] + RECOMMEND_LEN[0] + 14,
+    BODY_LEN[1] + RECOMMEND_LEN[1] + 12 + 30,
+)
 QUOTE_MIN_LEN: Final[int] = 4
 
 

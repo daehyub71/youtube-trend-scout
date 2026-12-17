@@ -11,7 +11,7 @@ import subprocess
 import sys
 import tempfile
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any, Final
 
@@ -35,6 +35,7 @@ LIMIT_MS: Final[int] = 210_000
 FENCE: Final[str] = "-----"
 BODY_PREVIEW: Final[int] = 300
 TITLE_COUNT: Final[int] = 10
+SUMMARY_COUNT: Final[int] = 3
 
 
 class GeminiError(Exception):
@@ -62,13 +63,42 @@ def _channel_by_id(ep: Episode) -> dict[str, EpisodeChannel]:
     return {ch.channel_id: ch for ch in ep.channels}
 
 
-def build_prompt(ep: Episode, context: dict[str, Any], channel_ids: list[str]) -> str:
+def summaries_for_episode(episode_key: str) -> dict[str, list[str]]:
+    """편 주제의 영상 한 줄 요약(CACHE/summaries/<주제>.json)을 채널별로 모은다.
+
+    Args:
+        episode_key: 편 키, 예: hiking-longform.
+
+    Returns:
+        channel_id → 대표 영상 요약 목록(최대 SUMMARY_COUNT). 파일이 없으면 빈 사전.
+    """
+    episodes = json.loads((ROOT / "config" / "episodes.json").read_text(encoding="utf-8"))
+    topic = str(episodes.get(episode_key, {}).get("topic") or "")
+    path = cache_dir() / "summaries" / f"{topic}.json"
+    if not topic or not path.is_file():
+        return {}
+    videos = json.loads(path.read_text(encoding="utf-8")).get("videos", {})
+    out: dict[str, list[str]] = {}
+    for entry in videos.values():
+        bucket = out.setdefault(str(entry.get("channel_id", "")), [])
+        if len(bucket) < SUMMARY_COUNT:
+            bucket.append(str(entry.get("summary", "")))
+    return out
+
+
+def build_prompt(
+    ep: Episode,
+    context: dict[str, Any],
+    channel_ids: list[str],
+    summaries: Mapping[str, Sequence[str]] | None = None,
+) -> str:
     """Gemini 에 보낼 한국어 지시문을 만든다.
 
     Args:
         ep: 편 자료 묶음.
         context: channel_id → {"description": str, "video_titles": [str]}.
         channel_ids: 이번 요청에 쓸 채널 id 목록.
+        summaries: channel_id → 대표 영상 한 줄 요약 목록(없으면 자료 줄을 쓰지 않는다).
 
     Returns:
         지시문 전문.
@@ -88,7 +118,7 @@ def build_prompt(ep: Episode, context: dict[str, Any], channel_ids: list[str]) -
         "- 나이 · 연령대는 공개 태그에 있는 것만 쓴다. 성별은 「여성」 「여자」만 쓴다.",
         "- 영상 제목을 인용하면 「」 안에 제목을 한 글자도 바꾸지 않고 그대로 쓴다. 최고 인기 영상 제목은 대본에 따로 나오니 본문에서 되풀이하지 않는다.",
         "- 특징 태그: 정확히 3개, 각 2~10자, 서로 달라야 한다.",
-        f"- 소개 글: {BODY_LEN[0]}~{BODY_LEN[1]}자, {BODY_SENTENCES[0]}~{BODY_SENTENCES[1]}문장. 자료(소개 글 · 영상 제목)에 있는 사실만 쓴다. 어떤 영상을 주로 올리는지, 다루는 소재 · 형식, 다른 채널과 다른 점을 담는다.",
+        f"- 소개 글: {BODY_LEN[0]}~{BODY_LEN[1]}자, {BODY_SENTENCES[0]}~{BODY_SENTENCES[1]}문장. 자료(소개 글 · 영상 제목 · 대표 영상 요약)에 있는 사실만 쓴다. 이 채널이 주로 다루는 내용, 올리는 방식(시리즈 · 형식), 최근 영상이 다룬 것, 어떤 시청자에게 맞는지를 담는다.",
         "- 추천 한 줄: 15~60자, 「~라면」 · 「~싶다면」 · 「~분께」 문형을 하나 쓴다.",
         "- 말투: 소개 글 · 추천 한 줄의 모든 문장을 「~입니다 · ~합니다」체로 끝낸다(「~이다 · ~한다」 금지).",
         "",
@@ -110,6 +140,10 @@ def build_prompt(ep: Episode, context: dict[str, Any], channel_ids: list[str]) -
         lines.append(f"소개 글(앞 {BODY_PREVIEW}자): {description}")
         lines.append("최근 영상 제목:")
         lines.extend(f"- {title}" for title in titles)
+        picked = list((summaries or {}).get(cid, []))[:SUMMARY_COUNT]
+        if picked:
+            lines.append("대표 영상 요약:")
+            lines.extend(f"- {text}" for text in picked)
         if ch.top_video is not None:
             lines.append(f"최고 인기 영상 제목: {ch.top_video.title}")
         tags = [f"{t.label}({t.value})" for t in ch.attributes]
@@ -174,6 +208,7 @@ def write_cards(
     batch: int = 5,
     retries: int = 1,
     topic_words: Sequence[str] = (),
+    summaries: Mapping[str, Sequence[str]] | None = None,
 ) -> tuple[dict[str, dict[str, Any]], dict[str, list[str]]]:
     """채널 글을 배치로 받아 검사하고, 문제 있는 카드만 다시 요청한다.
 
@@ -197,7 +232,7 @@ def write_cards(
         pending = ids[start : start + batch]
         issues: dict[str, list[str]] = {}
         for attempt in range(retries + 1):
-            prompt = build_prompt(ep, context, pending)
+            prompt = build_prompt(ep, context, pending, summaries)
             if attempt > 0:
                 prompt += _fix_note(ep, {cid: issues[cid] for cid in pending})
             parse_error: str | None = None
@@ -320,6 +355,16 @@ def _script_txt(script: Any, ep: Episode, issues: dict[str, list[str]]) -> str:
         out.append(card_text(card, ch))
         out.append("")
     out.extend(["[아웃트로]", script.outro, ""])
+    out.append("[선정 기준 자료]")
+    for row in script.criteria_table:
+        subs = "비공개" if row["subscribers"] is None else f"{row['subscribers']:,}명"
+        top = "없음" if row["top_video_title"] is None else f"「{row['top_video_title']}」 {row['top_video_views']:,}회"
+        out.append(
+            f"{row['rank']}위 {row['name']} | 구독자 {subs} | 최근 일반 영상 {row['n_used']}편 총 조회수 "
+            f"{row['total_views_recent']:,}회 | 누적 조회수 {row['total_views']:,}회 | "
+            f"일반 영상 {row['long_count']}편 · 쇼츠 {row['short_count']}편 | 최고 영상 {top}"
+        )
+    out.append("")
     return "\n".join(out)
 
 
@@ -363,7 +408,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     else:
         try:
             written, failed = write_cards(
-                ep, context, gemini_web, forbidden, topic_words=topic_words
+                ep,
+                context,
+                gemini_web,
+                forbidden,
+                topic_words=topic_words,
+                summaries=summaries_for_episode(args.episode),
             )
         except GeminiError as err:
             print(f"중단: {err}")

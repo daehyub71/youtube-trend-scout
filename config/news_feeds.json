@@ -1,0 +1,62 @@
+[
+  {
+    "source": "전자신문 IT",
+    "url": "https://rss.etnews.com/03.xml"
+  },
+  {
+    "source": "전자신문 SW",
+    "url": "https://rss.etnews.com/04.xml"
+  },
+  {
+    "source": "디지털타임스 ICT",
+    "url": "https://www.dt.co.kr/rss/google/ict"
+  },
+  {
+    "source": "헤럴드경제 IT",
+    "url": "https://biz.heraldcorp.com/rss/google/it"
+  },
+  {
+    "source": "블로터",
+    "url": "https://cdn.bloter.net/rss/gns_allArticle.xml"
+  },
+  {
+    "source": "이데일리",
+    "url": "http://rss.edaily.co.kr/edaily_news.xml"
+  },
+  {
+    "source": "IT조선",
+    "url": "https://cdn.it.chosun.com/rss/gn_rss_allArticle.xml"
+  },
+  {
+    "source": "디일렉",
+    "url": "https://cdn.thelec.kr/rss/gn_rss_allArticle.xml"
+  },
+  {
+    "source": "ZDNet Korea",
+    "url": "https://feeds.feedburner.com/zdkorea"
+  },
+  {
+    "source": "한국경제 IT",
+    "url": "https://www.hankyung.com/feed/it"
+  },
+  {
+    "source": "연합뉴스",
+    "url": "https://www.yna.co.kr/rss/news.xml"
+  },
+  {
+    "source": "연합뉴스 문화",
+    "url": "https://www.yna.co.kr/rss/culture.xml"
+  },
+  {
+    "source": "경향신문",
+    "url": "https://www.khan.co.kr/rss/rssdata/total_news.xml"
+  },
+  {
+    "source": "동아일보",
+    "url": "https://rss.donga.com/total.xml"
+  },
+  {
+    "source": "동아일보 문화",
+    "url": "https://rss.donga.com/culture.xml"
+  }
+]

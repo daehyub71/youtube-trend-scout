@@ -315,6 +315,9 @@ def build_site(
             }
         )
 
+    # 편 설정에 나중에 넣은 편이 최신 편 — 사이트 목록 · 홈 「최신 TOP10 편」은 최신부터.
+    episode_entries.reverse()
+
     topic_entries: list[dict[str, Any]] = []
     for topic in catalog["topics"]:
         key = str(topic["key"])
@@ -523,6 +526,51 @@ def publish_site(
     return []
 
 
+def _channel_ids(node: Any) -> set[str]:
+    """자료 안의 모든 channel_id 값(리포트 허용 목록용)."""
+    found: set[str] = set()
+    if isinstance(node, dict):
+        cid = node.get("channel_id")
+        if isinstance(cid, str):
+            found.add(cid)
+        for value in node.values():
+            found |= _channel_ids(value)
+    elif isinstance(node, list):
+        for value in node:
+            found |= _channel_ids(value)
+    return found
+
+
+def load_reports(folder: Path) -> tuple[Files, Allowed]:
+    """월간호 자료(CACHE/reports/monthly)를 사이트 출력 항목으로 읽는다(T7-17 · 계약 monthly_contract).
+
+    monthly/index.json → reports/index.json, monthly/<YYYY-MM>/<topic>.json → reports/<YYYY-MM>/<topic>.json.
+    주간 파일(<주>.json)은 내보내지 않는다. 각 호에 나와도 되는 채널은 그 파일 안의 channel_id 전부다.
+    monthly 폴더가 없으면 빈 사전.
+
+    Args:
+        folder: CACHE/reports 폴더(그 아래 monthly/ 를 읽는다).
+
+    Returns:
+        (상대 경로 → 자료, 상대 경로 → 허용 channel_id 집합).
+    """
+    files: Files = {}
+    allowed: Allowed = {}
+    monthly = folder / "monthly"
+    if not monthly.is_dir():
+        return files, allowed
+    index = monthly / "index.json"
+    if index.is_file():
+        files["reports/index.json"] = json.loads(index.read_text(encoding="utf-8"))
+    for month_dir in sorted(p for p in monthly.iterdir() if p.is_dir()):
+        for path in sorted(month_dir.glob("*.json")):
+            rel = f"reports/{month_dir.name}/{path.name}"
+            data = json.loads(path.read_text(encoding="utf-8"))
+            files[rel] = data
+            allowed[rel] = _channel_ids(data)
+    return files, allowed
+
+
 def _load_config(name: str) -> dict[str, Any]:
     """config 폴더의 JSON 을 읽는다(없으면 FileNotFoundError)."""
     data: dict[str, Any] = json.loads((PROJECT_ROOT / "config" / name).read_text(encoding="utf-8"))
@@ -592,6 +640,9 @@ def main(argv: list[str] | None = None) -> int:
             now=datetime.now(UTC).strftime(TIME_FORMAT),
             intros=intros,
         )
+        report_files, report_allowed = load_reports(cache_dir() / "reports")
+        files.update(report_files)
+        allowed.update(report_allowed)
         problems = publish_site(files, store, allowed, ranking_public, None if args.dry_run else out_dir)
     if problems:
         print(f"공개 전 검사 실패 {len(problems)}건 — 아무것도 쓰지 않았다")

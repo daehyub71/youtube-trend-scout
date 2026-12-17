@@ -25,6 +25,14 @@ describe("주제 목록", () => {
     expect(container.querySelectorAll("article")).toHaveLength(27);
   });
 
+  it("집계 중인 주제를 맨 위 묶음에 한 번만 보인다", () => {
+    render(TopicsPage());
+    const active = screen.getByRole("heading", { name: "지금 집계 중" }).closest("section");
+    expect(active).not.toBeNull();
+    expect(active?.querySelector("a")?.getAttribute("href")).toMatch(/^\/topics\/[a-z-]+\/?$/);
+    expect(screen.getAllByRole("heading", { name: "등산" })).toHaveLength(1);
+  });
+
   it("q 값으로 주제 이름을 거른다", () => {
     params.q = "등산";
     const { container } = render(TopicsPage());

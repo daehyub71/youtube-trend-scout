@@ -1,0 +1,6 @@
+{
+  "alpha_now": 0.25,
+  "alpha_new": 1.0,
+  "shorts_beta": 0.5,
+  "min_hours": 6
+}

@@ -44,7 +44,7 @@ export default async function TopicPage({ params }: { params: Promise<{ key: str
         </p>
       </Hero>
       <Suspense fallback={null}>
-        <TopicBrowser topic={topic} rankingPublic={site.ranking_public} aside={<TopicAside />} />
+        <TopicBrowser topic={topic} rankingPublic={site.ranking_public} aside={<TopicAside topicKey={key} />} />
       </Suspense>
     </>
   );
