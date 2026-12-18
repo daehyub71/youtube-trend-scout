@@ -27,9 +27,10 @@ Find **rising YouTube channels by topic and creator conditions** — for example
 ## How it works
 
 ```
-weekly (browser reading, human pace)      daily (YouTube Data API)
-  topic search → candidate channels         channels.list / videos.list snapshots
-  channel "about" text → self tags          → metrics (recent 10 videos)
+daily (YouTube Data API only, API key)
+  channels.list / videos.list snapshots → metrics (recent 10 videos)
+  then discovery: search.list per topic keyword (topics rotate within the daily quota)
+    → candidate channels → channels.list (about text → self tags)
               └──────────── SQLite outside the repo ────────────┘
                         → python -m pipeline.export_site (checks)
                         → static JSON outside the repo
@@ -44,7 +45,7 @@ weekly (browser reading, human pace)      daily (YouTube Data API)
 
 | Part | Stack |
 |------|-------|
-| Pipeline | Python 3.11+ (standard library only), SQLite, YouTube Data API v3, ego lite browser reading |
+| Pipeline | Python 3.11+ (standard library only), SQLite, YouTube Data API v3 (discovery and numbers), ego lite browser for Google Trends only |
 | Web | Next.js 16 static export, React 19, TypeScript, Tailwind CSS 4, Chart.js |
 | Tests | pytest, Vitest + Testing Library |
 

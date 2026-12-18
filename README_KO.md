@@ -27,9 +27,10 @@
 ## 동작 방식
 
 ```
-주 1회 (브라우저 화면 읽기, 사람 속도)      매일 (YouTube Data API)
-  주제 검색 → 후보 채널                       channels.list / videos.list 스냅샷
-  채널 소개 글 → 본인 표현 표식                → 지표 (최근 10편)
+매일 (YouTube Data API만, API 키)
+  channels.list / videos.list 스냅샷 → 지표 (최근 10편)
+  이어서 발굴: 주제 검색어마다 search.list (하루 할당량 안에서 주제를 돌아가며)
+    → 후보 채널 → channels.list (소개 글 → 본인 표현 표식)
               └──────────── 저장소 밖 SQLite ────────────┘
                         → python -m pipeline.export_site (검사)
                         → 저장소 밖 정적 JSON
@@ -44,7 +45,7 @@
 
 | 부분 | 스택 |
 |------|------|
-| 파이프라인 | Python 3.11+ (표준 라이브러리만), SQLite, YouTube Data API v3, ego lite 화면 읽기 |
+| 파이프라인 | Python 3.11+ (표준 라이브러리만), SQLite, YouTube Data API v3 (발굴 · 숫자), 구글 트렌드만 ego lite 브라우저 |
 | 웹 | Next.js 16 정적 내보내기, React 19, TypeScript, Tailwind CSS 4, Chart.js |
 | 테스트 | pytest, Vitest + Testing Library |
 
