@@ -136,3 +136,19 @@ def test_deploy_dry_run_fails_when_project_name_is_wrong(tmp_path: Path) -> None
     assert result.returncode != 0
     assert "projectName 이 channel-radar 가 아니다" in result.stderr
     assert FAKE_TOKEN not in result.stdout + result.stderr
+
+
+def test_daily_script_runs_discover_auto_after_snapshot_loop() -> None:
+    """일일 스크립트는 스냅샷 루프 뒤에 `pipeline.discover --auto` 를 돌리고, 실패는 로그만 남긴다(D67)."""
+    text = (ROOT / "scripts" / "daily_snapshot.sh").read_text(encoding="utf-8")
+    assert '"$PY" -m pipeline.discover --auto' in text
+    assert text.index("pipeline.snapshot --topic") < text.index("pipeline.discover --auto")
+    assert "|| log" in text.split('"$PY" -m pipeline.discover --auto', 1)[1].split("\n", 1)[0]
+
+
+def test_weekly_script_has_no_discover_step_but_keeps_deploy() -> None:
+    """주간 스크립트는 발굴 단계를 빼고, 스냅샷 · 배포는 그대로 둔다(D67)."""
+    text = (ROOT / "scripts" / "weekly_run.sh").read_text(encoding="utf-8")
+    assert "pipeline.discover" not in text
+    assert "pipeline.snapshot --topic" in text
+    assert "deploy_site.sh" in text

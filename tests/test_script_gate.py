@@ -465,3 +465,15 @@ def test_gate_other_full_name_with_latin_capitals_is_flagged(other_title: str, p
     other = _ch(2, IDS[1], other_title)
     problems = check_card(_card(body=phrase + " " + TAIL), A, [A, other], CTX, FORBIDDEN)
     assert any("다른 채널 이름" in p for p in problems)
+
+
+def test_gate_audience_last_sentence_is_problem() -> None:
+    body = OK_BODY + " 산행을 즐기는 시청자에게 잘 맞습니다."
+    problems = _check(_card(body=body))
+    assert any("마지막 문장" in p for p in problems)
+
+
+def test_gate_audience_phrase_in_middle_sentence_passes() -> None:
+    body = "가짜 소개 문장입니다. 시청자에게 잘 맞는 두 번째 문장입니다. " + TAIL
+    problems = _check(_card(body=body))
+    assert not any("마지막 문장" in p for p in problems)

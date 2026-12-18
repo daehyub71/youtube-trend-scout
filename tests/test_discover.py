@@ -1,166 +1,61 @@
-"""발굴 단계 테스트 (T1-6 · T1-7). 실제 브라우저 · 실제 API 는 부르지 않는다 — 가짜 검색 · 가짜 fetch 만 쓴다."""
+"""발굴 단계 테스트 (T1-6 · T1-7 · D67). 실제 API 는 부르지 않는다 — 가짜 fetch 만 쓴다."""
 
 from __future__ import annotations
 
-import json
 import pathlib
 import urllib.parse
 from collections.abc import Callable
+from datetime import UTC, datetime
 from typing import Any
 
 import pytest
 
 from pipeline.api.quota import QuotaBudget
 from pipeline.api.youtube import YouTubeClient
-from pipeline.discover import Candidate, admit, collect, resolve, shortlist
-from pipeline.ego.search import EgoError
-from pipeline.models import ChannelCard, ChannelStats, VideoHit
+from pipeline.discover import (
+    DiscoverError,
+    admit,
+    api_search_fn,
+    apply_subscriber_floor,
+    collect,
+    discover_topic,
+    resolve,
+    run_auto,
+    shortlist,
+    stale_topics,
+)
+from pipeline.models import ChannelStats
 from pipeline.store import Store
 
 FAKE_KEY = "FAKE-KEY-DISCOVER-SHOULD-NOT-LEAK"
 CH_A = "UC" + "a" * 22
 CH_B = "UC" + "b" * 22
 NOW = "2026-12-15T00:00:00Z"
+NOW_DT = datetime(2026, 12, 18, 6, 30, tzinfo=UTC)
 UNSAFE = ["도박", "카지노"]
 
 
-def hit(href: str, views: int | None, query: str = "q1", name: str = "가짜 채널") -> VideoHit:
-    """가짜 영상 칸 한 건."""
-    return VideoHit(
-        video_id="vid" + str(views),
-        title="가짜 영상",
-        channel_name=name,
-        channel_href=href,
-        views=views,
-        age_text="1일 전",
-        query=query,
-        filter_name="none",
-    )
-
-
-def card(href: str, subs: int | None, query: str = "q1", name: str = "가짜 채널") -> ChannelCard:
-    """가짜 채널 칸 한 건."""
-    return ChannelCard(channel_href=href, name=name, subscribers=subs, query=query)
-
-
-def make_search(
-    table: dict[str, tuple[list[VideoHit], list[ChannelCard]]],
-    fail: set[str] | None = None,
-) -> Callable[[str, str, pathlib.Path], tuple[list[VideoHit], list[ChannelCard]]]:
-    """(검색어, 필터) → 결과 표를 돌려주는 가짜 검색. fail 에 든 검색어는 EgoError."""
-
-    def fake(query: str, filter_name: str, out: pathlib.Path) -> tuple[list[VideoHit], list[ChannelCard]]:
-        if fail and query in fail:
-            raise EgoError("가짜 실패")
-        return table.get(query, ([], []))
-
-    return fake
-
-
-def no_pause() -> None:
-    """테스트용 빈 쉼."""
-
-
-def test_discover_collect_groups_same_channel_across_queries(tmp_path: pathlib.Path) -> None:
-    """두 검색어에서 같은 채널이 나오면 한 후보로 묶고 최고 조회수 · 구독자 · 출현 수를 센다."""
-    table = {
-        "q1": ([hit("/@fakeA", 5000)], [card("/@fakeA", 12000)]),
-        "q2": ([hit("/@fakeA", 3000, query="q2")], []),
-    }
-    cands = collect(["q1", "q2"], ["none"], make_search(table), tmp_path, no_pause)
-    assert len(cands) == 1
-    c = cands[0]
-    assert c.channel_href == "/@fakeA"
-    assert c.best_views == 5000
-    assert c.subscribers == 12000
-    assert c.hits == 2
-    assert c.queries == ("q1", "q2")
-
-
-def test_discover_collect_merges_percent_encoded_href(tmp_path: pathlib.Path) -> None:
-    """URL 인코딩된 href 와 원문 href 는 같은 채널로 합친다."""
-    encoded = urllib.parse.quote("/@가짜")
-    table = {"q1": ([hit(encoded, 100)], [card("/@가짜", None)])}
-    cands = collect(["q1"], ["none"], make_search(table), tmp_path, no_pause)
-    assert [c.channel_href for c in cands] == ["/@가짜"]
-    # 같은 검색 쪽수 안의 영상 칸 · 채널 칸은 출현 한 번으로 센다
-    assert cands[0].hits == 1
-
-
-def test_discover_collect_skips_failed_search_and_keeps_others(tmp_path: pathlib.Path) -> None:
-    """한 검색이 EgoError 로 실패해도 나머지 결과로 계속한다."""
-    table = {"ok": ([hit("/@fakeA", 9000)], [])}
-    cands = collect(["bad", "ok"], ["none"], make_search(table, fail={"bad"}), tmp_path, no_pause)
-    assert [c.channel_href for c in cands] == ["/@fakeA"]
-
-
-def test_discover_collect_raises_when_every_search_fails(tmp_path: pathlib.Path) -> None:
-    """전부 실패하면 EgoError 를 낸다."""
-    with pytest.raises(EgoError):
-        collect(["a", "b"], ["none"], make_search({}, fail={"a", "b"}), tmp_path, no_pause)
-
-
-def test_discover_collect_pauses_between_calls_and_names_raw_files(tmp_path: pathlib.Path) -> None:
-    """호출 사이에만 쉬고, 원본 파일 이름은 검색어 번호와 필터 이름으로 정한다."""
-    seen: list[str] = []
-    pauses: list[int] = []
-
-    def fake(query: str, filter_name: str, out: pathlib.Path) -> tuple[list[VideoHit], list[ChannelCard]]:
-        seen.append(out.name)
-        return [], []
-
-    collect(["a", "b"], ["none", "week"], fake, tmp_path, lambda: pauses.append(1))
-    assert seen == ["00_none.json", "00_week.json", "01_none.json", "01_week.json"]
-    assert len(pauses) == 3
-
-
-def test_discover_shortlist_threshold_uses_subscribers_when_known() -> None:
-    """구독자를 알면 구독자 문턱, 모르면 최고 조회수 문턱으로 거른다."""
-    cands = [
-        Candidate("/@small", "작은", 9999, 500, 1, ("q",)),
-        Candidate("/@mid", "중간", 0, 1000, 1, ("q",)),
-        Candidate("/@unknown_ok", "모름 통과", 3000, None, 1, ("q",)),
-        Candidate("/@unknown_no", "모름 탈락", 2999, None, 1, ("q",)),
-    ]
-    picked = {c.channel_href for c in shortlist(cands)}
-    assert picked == {"/@mid", "/@unknown_ok"}
-
-
-def test_discover_shortlist_sorts_by_hits_then_views_then_href() -> None:
-    """정렬은 출현 수 → 최고 조회수 → href 순이다(여러 검색 쪽에 나온 채널이 앞선다)."""
-    cands = [
-        Candidate("/@b", "b", 5000, 2000, 1, ("q",)),
-        Candidate("/@a", "a", 5000, 2000, 3, ("q",)),
-        Candidate("/@c", "c", 5000, 2000, 3, ("q",)),
-        Candidate("/@top", "t", 9000, 2000, 1, ("q",)),
-        Candidate("/@hot", "h", 4000, 2000, 4, ("q",)),
-    ]
-    assert [c.channel_href for c in shortlist(cands)] == ["/@hot", "/@a", "/@c", "/@top", "/@b"]
-
-
-def test_discover_shortlist_default_limit_is_100() -> None:
-    """기본 limit 은 100이다."""
-    cands = [Candidate(f"/@n{i}", "n", 10000 - i, 2000, 1, ("q",)) for i in range(150)]
-    assert len(shortlist(cands)) == 100
-
-
-def test_discover_shortlist_applies_limit() -> None:
-    """limit 개만 돌려준다."""
-    cands = [Candidate(f"/@n{i}", "n", 10000 - i, 2000, 1, ("q",)) for i in range(5)]
-    assert len(shortlist(cands, limit=2)) == 2
-
-
-def _resolve_client(handler: Callable[[str, dict[str, list[str]]], dict[str, Any]]) -> tuple[YouTubeClient, list[str]]:
-    """가짜 fetch 로 만든 YouTubeClient 와 호출 URL 기록."""
-    urls: list[str] = []
+def _recording_client(
+    search_items: list[dict[str, Any]] | None = None,
+) -> tuple[YouTubeClient, list[dict[str, list[str]]]]:
+    """search.list 호출 파라미터를 기록하고, channels 는 가짜 통계를 돌려주는 클라이언트."""
+    calls: list[dict[str, list[str]]] = []
 
     def fetch(url: str) -> dict[str, Any]:
-        urls.append(url)
         parsed = urllib.parse.urlparse(url)
+        params = urllib.parse.parse_qs(parsed.query)
         endpoint = parsed.path.rsplit("/", 1)[-1]
-        return handler(endpoint, urllib.parse.parse_qs(parsed.query))
+        if endpoint == "search":
+            calls.append(params)
+            return {"items": list(search_items or [])}
+        ids = params.get("id", [""])[0].split(",")
+        return {"items": [_channel_item(cid, "가짜 등산 채널") for cid in ids if cid]}
 
-    return YouTubeClient(FAKE_KEY, QuotaBudget(), fetch=fetch), urls
+    return YouTubeClient(FAKE_KEY, QuotaBudget(), fetch=fetch), calls
+
+
+def _search_item(cid: str, title: str = "가짜 채널") -> dict[str, Any]:
+    return {"id": {"videoId": "v" + cid[2:10]}, "snippet": {"channelId": cid, "channelTitle": title}}
 
 
 def _channel_item(cid: str, title: str = "가짜 채널") -> dict[str, Any]:
@@ -171,8 +66,218 @@ def _channel_item(cid: str, title: str = "가짜 채널") -> dict[str, Any]:
     }
 
 
+def _fake_search(
+    table: dict[str, list[str]], spend: QuotaBudget | None = None
+) -> tuple[Callable[[str, str], list[tuple[str, str]]], list[tuple[str, str]]]:
+    """(검색어, 필터) → 채널 id 목록을 돌려주는 가짜 검색. 호출 기록과 (선택) 쿼터 지출을 남긴다."""
+    seen: list[tuple[str, str]] = []
+
+    def fake(query: str, filter_name: str) -> list[tuple[str, str]]:
+        seen.append((query, filter_name))
+        if spend is not None:
+            spend.spend(100)
+        return [(cid, "가짜 채널") for cid in table.get(query, [])]
+
+    return fake, seen
+
+
+def test_discover_api_filter_none_is_relevance_video_search_without_date() -> None:
+    """none 필터는 video · relevance · KR · ko · 50개로, publishedAfter 없이 부른다."""
+    client, calls = _recording_client([_search_item(CH_A)])
+    search = api_search_fn(client, NOW_DT)
+    assert search("등산 브이로그", "none") == [(CH_A, "가짜 채널")]
+    params = calls[0]
+    assert params["type"] == ["video"]
+    assert params["order"] == ["relevance"]
+    assert params["regionCode"] == ["KR"]
+    assert params["relevanceLanguage"] == ["ko"]
+    assert params["maxResults"] == ["50"]
+    assert "publishedAfter" not in params
+
+
+def test_discover_api_filter_week_adds_published_after_seven_days() -> None:
+    """week 필터는 같은 검색에 지금 − 7일 이후(publishedAfter)만 붙인다."""
+    client, calls = _recording_client([])
+    api_search_fn(client, NOW_DT)("등산 유튜버", "week")
+    params = calls[0]
+    assert params["type"] == ["video"]
+    assert params["publishedAfter"] == ["2026-12-11T06:30:00Z"]
+    assert params["maxResults"] == ["50"]
+
+
+def test_discover_api_filter_channel_uses_channel_type_with_fifty() -> None:
+    """channel 필터는 type=channel 로 50개를 부르고, 채널 id 만 받는다(이름은 비움)."""
+    client, calls = _recording_client([{"id": {"channelId": CH_B}, "snippet": {}}])
+    got = api_search_fn(client, NOW_DT)("산행 브이로그", "channel")
+    assert got == [(CH_B, "")]
+    params = calls[0]
+    assert params["type"] == ["channel"]
+    assert params["maxResults"] == ["50"]
+    assert "publishedAfter" not in params
+
+
+def test_discover_api_search_spends_one_hundred_units_per_call() -> None:
+    """검색 한 번은 search.list 100유닛을 쓴다."""
+    client, _ = _recording_client([])
+    api_search_fn(client, NOW_DT)("등산", "none")
+    assert client.budget.used == 100
+
+
+def test_discover_collect_keys_candidates_by_channel_id_and_counts_hits_per_call() -> None:
+    """같은 채널은 /channel/<id> 로 한 후보가 되고, 출현 수는 (검색어 × 필터) 호출 수로 센다."""
+    fake, _ = _fake_search({"q1": [CH_A, CH_A], "q2": [CH_A, CH_B]})
+    result = collect(["q1", "q2"], ["none"], fake, QuotaBudget(), reserve=0)
+    by_href = {c.channel_href: c for c in result.candidates}
+    assert set(by_href) == {f"/channel/{CH_A}", f"/channel/{CH_B}"}
+    a = by_href[f"/channel/{CH_A}"]
+    assert a.hits == 2  # q1 한 쪽에서 두 번 나와도 한 번으로 센다
+    assert a.queries == ("q1", "q2")
+    assert a.best_views == 0 and a.subscribers is None
+    assert by_href[f"/channel/{CH_B}"].hits == 1
+
+
+def test_discover_collect_reserve_guard_stops_before_exceeding_reserve() -> None:
+    """남은 쿼터가 100 + 예약(reserve) 아래로 내려가기 전에 검색을 멈추고 미완료로 표시한다."""
+    budget = QuotaBudget(daily_limit=10000, used=7300)  # 남음 2700
+    fake, seen = _fake_search({"q1": [CH_A], "q2": [CH_B], "q3": [CH_A]}, spend=budget)
+    result = collect(["q1", "q2", "q3"], ["none"], fake, budget, reserve=2500)
+    assert len(seen) == 2  # 2700 → 2600 → 2500: 세 번째 검색은 하지 않는다
+    assert result.calls == 2
+    assert result.complete is False
+    assert budget.remaining == 2500
+
+
+def test_discover_collect_complete_when_budget_is_enough() -> None:
+    """예산이 넉넉하면 모든 검색을 돌고 완료로 표시한다."""
+    budget = QuotaBudget()
+    fake, seen = _fake_search({"q1": [CH_A]}, spend=budget)
+    result = collect(["q1"], ["none", "week", "channel"], fake, budget, reserve=2500)
+    assert len(seen) == 3
+    assert result.complete is True
+
+
+def test_discover_collect_raises_when_every_call_fails() -> None:
+    """모든 검색이 실패하면 DiscoverError 를 낸다."""
+
+    def boom(query: str, filter_name: str) -> list[tuple[str, str]]:
+        from pipeline.api.youtube import YouTubeApiError
+
+        raise YouTubeApiError("가짜 실패")
+
+    with pytest.raises(DiscoverError):
+        collect(["q1"], ["none"], boom, QuotaBudget(), reserve=0)
+
+
+def test_discover_shortlist_keeps_api_candidates_without_stats_sorted_by_hits() -> None:
+    """구독자도 최고 조회수도 모르는 API 후보는 추림에서 버리지 않고 출현 수로 정렬한다."""
+    fake, _ = _fake_search({"q1": [CH_A, CH_B], "q2": [CH_A]})
+    cands = collect(["q1", "q2"], ["none"], fake, QuotaBudget(), reserve=0).candidates
+    short = shortlist(cands)
+    assert [c.channel_href for c in short] == [f"/channel/{CH_A}", f"/channel/{CH_B}"]
+
+
+def test_discover_shortlist_views_threshold_still_applies_when_views_known() -> None:
+    """조회수를 알고 문턱 아래면 여전히 버린다(구독자를 모르는 경우)."""
+    from pipeline.discover import Candidate
+
+    low = Candidate(f"/channel/{CH_A}", "a", 100, None, 3, ("q",))
+    high = Candidate(f"/channel/{CH_B}", "b", 5000, None, 1, ("q",))
+    assert [c.channel_href for c in shortlist([low, high])] == [f"/channel/{CH_B}"]
+
+
+def test_discover_subscriber_floor_applies_after_resolve() -> None:
+    """resolve 뒤 구독자 1000 명 미만이거나 숨긴 채널(None)은 뺀다."""
+    from pipeline.discover import Candidate
+
+    cand = Candidate(f"/channel/{CH_A}", "a", 0, None, 1, ("q",))
+
+    def stats(cid: str, subs: int | None) -> ChannelStats:
+        return ChannelStats(cid, "가짜 등산 채널", "", subs, 1, 1, "2020-01-01T00:00:00Z", "KR")
+
+    pairs = [
+        (cand, stats(CH_A, 999)),
+        (cand, stats(CH_B, 1000)),
+        (cand, stats("UC" + "c" * 22, None)),
+    ]
+    kept = apply_subscriber_floor(pairs)
+    assert [s.channel_id for _, s in kept] == [CH_B]
+
+
+def test_discover_resolve_channel_path_uses_id_lookup() -> None:
+    """/channel/UC 후보는 channels.list id 조회로 확인된다."""
+    client, _ = _recording_client([])
+    from pipeline.discover import Candidate
+
+    pairs = resolve([Candidate(f"/channel/{CH_B}", "b", 0, None, 1, ("q",))], client)
+    assert [s.channel_id for _, s in pairs] == [CH_B]
+
+
+def test_discover_admit_stores_source_api_search(tmp_path: pathlib.Path) -> None:
+    """API 검색으로 들어온 채널은 source 가 api_search 로 저장된다."""
+    from pipeline.discover import Candidate
+
+    with Store(tmp_path / "t.sqlite") as store:
+        stats = ChannelStats(CH_A, "가짜 등산 채널", "", 5000, 1, 1, "2020-01-01T00:00:00Z", "KR")
+        counts = admit([(Candidate(f"/channel/{CH_A}", "g", 0, None, 1, ("q1",)), stats)], store, "hiking", NOW, UNSAFE)
+        assert counts["new"] == 1
+        row = store._conn.execute("SELECT source FROM channels WHERE channel_id = ?", (CH_A,)).fetchone()
+        assert row[0] == "api_search"
+
+
+def test_discover_stale_topics_missing_and_old_oldest_first(tmp_path: pathlib.Path) -> None:
+    """7일 넘게 안 돈 주제와 한 번도 안 돈 주제만, 오래된 순(없음이 가장 먼저)으로 고른다."""
+    with Store(tmp_path / "t.sqlite") as store:
+        store.set_meta("discover_last:hiking", "2026-12-17T00:00:00Z")  # 최근 → 제외
+        store.set_meta("discover_last:cinema", "2026-12-01T00:00:00Z")  # 17일 전
+        store.set_meta("discover_last:travel", "2026-12-05T00:00:00Z")  # 13일 전
+        got = stale_topics(["hiking", "cinema", "travel", "food"], store, NOW_DT)
+        assert got == ["food", "cinema", "travel"]
+
+
+def test_discover_topic_sets_last_only_when_complete(tmp_path: pathlib.Path) -> None:
+    """끝까지 돌았을 때만 discover_last 를 남긴다. 예산 때문에 멈추면 남기지 않는다."""
+    cfg = {"queries": ["q1"], "filters": ["none"]}
+    with Store(tmp_path / "t.sqlite") as store:
+        client, _ = _recording_client([])
+        budget = QuotaBudget()
+        fake, _ = _fake_search({"q1": [CH_A]}, spend=budget)
+        done = discover_topic(store, client, budget, fake, "hiking", cfg, UNSAFE, [], NOW, 100, 2500, False)
+        assert done is True
+        assert store.get_meta("discover_last:hiking") == NOW
+
+        tight = QuotaBudget(daily_limit=10000, used=9000)  # 남음 1000 < 100 + 2500
+        fake2, seen2 = _fake_search({"q1": [CH_A]}, spend=tight)
+        done2 = discover_topic(store, client, tight, fake2, "food", cfg, UNSAFE, [], NOW, 100, 2500, False)
+        assert done2 is False
+        assert seen2 == []
+        assert store.get_meta("discover_last:food") is None
+
+
+def test_discover_auto_picks_oldest_first_and_stops_at_guard(tmp_path: pathlib.Path) -> None:
+    """--auto 는 오래된 주제부터 돌고, 예산 여유가 없어지면 멈춘다. 멈춘 주제는 완료로 치지 않는다."""
+    topics = {
+        "hiking": {"queries": ["q-hiking"], "filters": ["none"]},
+        "cinema": {"queries": ["q-cinema"], "filters": ["none"]},
+        "travel": {"queries": ["q-travel"], "filters": ["none"]},
+    }
+    budget = QuotaBudget(daily_limit=10000, used=0)
+    with Store(tmp_path / "t.sqlite") as store:
+        store.set_meta("discover_last:hiking", "2026-12-17T00:00:00Z")  # 최근 → 제외
+        store.set_meta("discover_last:travel", "2026-12-01T00:00:00Z")  # 오래됨
+        client, _ = _recording_client([])
+        fake, seen = _fake_search({}, spend=budget)
+        # 남은 쿼터가 예약 + 100 을 밑돌 때까지 돈다: 예약을 9,800 으로 잡으면 두 번째 검색 전에 멈춘다.
+        # 예약 9,850 → 검색 전 기준 9,950. cinema 는 1회 검색(남음 9,900)으로 끝나고, travel 은 멈춘다.
+        code = run_auto(store, client, budget, fake, topics, {}, UNSAFE, NOW, NOW_DT, 100, 9850)
+        assert [q for q, _ in seen] == ["q-cinema"]
+        assert store.get_meta("discover_last:cinema") == NOW  # 완료된 주제만 기록
+        assert store.get_meta("discover_last:travel") == "2026-12-01T00:00:00Z"  # 멈춘 주제는 그대로
+        assert code == 0
+
+
 def test_discover_resolve_handle_and_channel_paths() -> None:
     """/@핸들 은 forHandle 로, /channel/UC 는 id 로 찾는다. 찾지 못하면 건너뛴다."""
+    from pipeline.discover import Candidate
 
     def handler(endpoint: str, params: dict[str, list[str]]) -> dict[str, Any]:
         if "forHandle" in params:
@@ -197,8 +302,23 @@ def test_discover_resolve_handle_and_channel_paths() -> None:
     assert len(urls) == 3
 
 
+def _resolve_client(handler: Callable[[str, dict[str, list[str]]], dict[str, Any]]) -> tuple[YouTubeClient, list[str]]:
+    """가짜 fetch 로 만든 YouTubeClient 와 호출 URL 기록."""
+    urls: list[str] = []
+
+    def fetch(url: str) -> dict[str, Any]:
+        urls.append(url)
+        parsed = urllib.parse.urlparse(url)
+        endpoint = parsed.path.rsplit("/", 1)[-1]
+        return handler(endpoint, urllib.parse.parse_qs(parsed.query))
+
+    return YouTubeClient(FAKE_KEY, QuotaBudget(), fetch=fetch), urls
+
+
 def test_discover_admit_counts_reasons_and_stores_clean_channel(tmp_path: pathlib.Path) -> None:
     """admit 은 사유별로 세고, 통과한 채널만 저장하며 소개의 연락처는 지운다."""
+    from pipeline.discover import Candidate
+
     with Store(tmp_path / "t.sqlite") as store:
         good = ChannelStats(CH_A, "가짜 등산 채널", "문의 fake@example.com 010-1234-5678", 5000, 1, 1, "2020-01-01T00:00:00Z", "KR")
         foreign = ChannelStats(CH_B, "Fake Hiking", "english only", 5000, 1, 1, "2020-01-01T00:00:00Z", "US")
@@ -222,33 +342,3 @@ def test_discover_admit_counts_reasons_and_stores_clean_channel(tmp_path: pathli
 
         second = admit(pairs[:1], store, "hiking", NOW, UNSAFE)
         assert second == {"new": 0, "known": 1, "not_korean": 0, "unsafe": 0, "blocked": 0}
-
-
-def test_discover_admit_uses_empty_handle_for_channel_href(tmp_path: pathlib.Path) -> None:
-    """핸들 href 가 아니면 저장 시 핸들은 빈 값이다(에러 없이 통과)."""
-    with Store(tmp_path / "t.sqlite") as store:
-        stats = ChannelStats(CH_A, "가짜 등산 채널", "", 5000, 1, 1, "2020-01-01T00:00:00Z", "KR")
-        counts = admit([(Candidate(f"/channel/{CH_A}", "g", 1, 5000, 1, ("q1",)), stats)], store, "hiking", NOW, UNSAFE)
-        assert counts["new"] == 1
-
-
-def test_discover_cached_search_reuses_same_day_pages(tmp_path: pathlib.Path) -> None:
-    """같은 검색어 · 필터의 원문이 있으면 브라우저를 부르지 않고 다시 쓴다(D52)."""
-    from pipeline.discover import CachedSearch
-
-    calls: list[tuple[str, str]] = []
-    pauses: list[int] = []
-
-    def fake_search(query: str, filter_name: str, out_path: pathlib.Path) -> tuple[list[Any], list[Any]]:
-        calls.append((query, filter_name))
-        out_path.write_text(json.dumps({"q": query, "fn": filter_name, "vids": [], "chans": []}), "utf-8")
-        return [], []
-
-    cached = CachedSearch(fake_search, lambda: pauses.append(1))
-    first = tmp_path / "00_none.json"
-    cached("가짜 검색어", "none", first)
-    cached("가짜 검색어", "none", first)  # 원문 다시 씀
-    cached("다른 검색어", "none", first)  # 검색어가 달라 새로 읽음
-    assert calls == [("가짜 검색어", "none"), ("다른 검색어", "none")]
-    assert cached.reused == 1 and cached.real_calls == 2
-    assert pauses == [1]  # 실제로 읽을 때만, 첫 쪽 앞에서는 쉬지 않는다

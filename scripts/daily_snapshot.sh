@@ -1,6 +1,6 @@
 #!/bin/bash
 # 매일 06:30 스냅샷 (launchd, YouTube Data API 만 — ego lite 는 쓰지 않는다).
-# config/topics.json 의 주제마다 `python -m pipeline.snapshot --topic <key>` 를 돌린다.
+# config/topics.json 의 주제마다 `python -m pipeline.snapshot --topic <key>` 를 돌리고, 끝나면 `pipeline.discover --auto` 를 돌린다.
 # 한 주제가 실패해도 나머지는 계속 돈다. 실패가 하나라도 있으면 맥 알림 후 종료 코드 1.
 # 로그: ~/.cache/youtube-trend-scout/logs/daily-YYYYMMDD.log · 실행 기록: daily-YYYYMMDD.json
 set -uo pipefail
@@ -57,6 +57,11 @@ for TOPIC in "${TOPICS[@]}"; do
   fi
   printf '%s\t%s\t%s\n' "$TOPIC" "$STATUS" "$CODE" >> "$RESULTS"
 done
+
+# 스냅샷 뒤 자동 발굴(API search.list): 7일 넘게 안 돈 주제를 쿼터 여유가 있을 때만 돈다.
+# 발굴 실패는 로그에만 남기고 스냅샷 성공 판정에는 넣지 않는다.
+log "--- 자동 발굴 (--auto) ---"
+"$PY" -m pipeline.discover --auto >> "$LOG" 2>&1 || log "자동 발굴 실패 (스냅샷 결과에는 넣지 않는다)"
 
 END_ISO="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 "$PY" - "$RESULTS" "$RECORD" "$START_ISO" "$END_ISO" <<'PYEOF'

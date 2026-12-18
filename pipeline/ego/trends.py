@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Literal
 from urllib.parse import quote
 
-from pipeline.ego.search import run_ego_script
+from pipeline.ego.runner import run_ego_script
 
 TASK_NAME = "구글 트렌드 화면 읽기"
 LEGACY_BASE = "https://trends.google.co.kr/trends/explore?date=today%203-m&geo=KR&gprop=youtube&hl=ko&q="

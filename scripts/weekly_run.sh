@@ -1,7 +1,7 @@
 #!/bin/bash
-# 주간 실행 (토 13:00, launchd) — 주제마다 발굴(ego lite 화면 읽기) → 스냅샷 → 사이트 배포.
+# 주간 실행 (토 13:00, launchd) — 주제마다 스냅샷 → 사이트 배포. 발굴은 매일 실행(daily_snapshot.sh 의 --auto)이 맡는다(D67).
 # 1) 잠금(daily 와 겹치지 않게, 최대 30분 대기) 2) 저장소 pipeline/ · config/ · web/ · scripts/ 에 커밋 안 된 수정이 있으면
-#    작업 중일 수 있으니 건너뛴다 3) 발굴이 한 주제도 안 되면 배포를 건너뛴다.
+#    작업 중일 수 있으니 건너뛴다 3) 스냅샷이 한 주제도 안 되면 배포를 건너뛴다.
 # 실패가 하나라도 있으면 맥 알림 후 종료 코드 1. 로그: logs/weekly-YYYYMMDD.log · 기록: weekly-YYYYMMDD.json
 # 요약(영상 한 줄 요약 · summaries.py)은 넣지 않는다 — 매번 전부 다시 만들어 주간 실행에 맞지 않는다.
 set -uo pipefail
@@ -67,7 +67,7 @@ if [ "${#TOPICS[@]}" -eq 0 ]; then
 fi
 
 FAILED=()
-DISCOVER_OK=0
+SNAP_OK=0
 
 # run_step NAME 명령...: 명령을 로그에 붙이고 결과를 RESULTS 에 한 줄 남긴다
 run_step() {
@@ -90,17 +90,16 @@ run_step() {
   return "$code"
 }
 
-# a. 주제마다 발굴 → 스냅샷 (발굴이 실패해도 스냅샷은 돈다)
+# a. 주제마다 스냅샷 (한 주제가 실패해도 나머지는 돈다)
 for TOPIC in "${TOPICS[@]}"; do
-  if run_step "발굴 $TOPIC" "$PY" -m pipeline.discover --topic "$TOPIC"; then
-    DISCOVER_OK=$((DISCOVER_OK + 1))
+  if run_step "스냅샷 $TOPIC" "$PY" -m pipeline.snapshot --topic "$TOPIC"; then
+    SNAP_OK=$((SNAP_OK + 1))
   fi
-  run_step "스냅샷 $TOPIC" "$PY" -m pipeline.snapshot --topic "$TOPIC"
 done
 
 # b. 배포 (발굴이 한 주제도 안 됐으면 건너뛴다)
-if [ "$DISCOVER_OK" -eq 0 ]; then
-  log "발굴이 모두 실패해 배포를 건너뜀"
+if [ "$SNAP_OK" -eq 0 ]; then
+  log "스냅샷이 모두 실패해 배포를 건너뜀"
   printf '%s\t%s\t%s\t%s\t%s\n' "배포" "skip" "0" "$START_ISO" "$START_ISO" >> "$RESULTS"
 else
   run_step "배포" bash "$ROOT/scripts/deploy_site.sh"

@@ -342,6 +342,43 @@ class YouTubeClient:
                 out.append(str(cid))
         return out
 
+    def search_video_channels(
+        self, query: str, published_after: str | None, max_results: int = 50
+    ) -> list[tuple[str, str]]:
+        """한국어 영상 검색(search.list, 100유닛)으로 올린 채널을 받는다. 발굴(D67)용.
+
+        조회수는 search.list 에 없으므로 채널 id 와 이름만 돌려준다.
+
+        Args:
+            query: 검색어.
+            published_after: 이 시각 이후 올라온 영상만(ISO 8601, …Z). None 이면 기간 제한 없음.
+            max_results: 최대 영상 수(API 상한 50).
+
+        Returns:
+            (채널 id, 채널 이름) 목록. 중복 없이 검색 순서 유지.
+        """
+        data = self._get(
+            "search",
+            COST_SEARCH,
+            part="snippet",
+            type="video",
+            order="relevance",
+            regionCode="KR",
+            relevanceLanguage="ko",
+            publishedAfter=published_after,
+            q=query,
+            maxResults=min(max_results, 50),
+        )
+        out: list[tuple[str, str]] = []
+        seen: set[str] = set()
+        for item in data.get("items", []):
+            snippet = item.get("snippet", {})
+            cid = snippet.get("channelId")
+            if cid and cid not in seen:
+                seen.add(str(cid))
+                out.append((str(cid), str(snippet.get("channelTitle", ""))))
+        return out
+
     def search_channels(self, query: str, max_results: int = 25) -> list[str]:
         """한국어 채널 검색으로 채널 id 목록을 받는다 (search.list, 100유닛).
 

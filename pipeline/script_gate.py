@@ -53,6 +53,8 @@ READING_LEN: Final[tuple[int, int]] = (
     BODY_LEN[1] + RECOMMEND_LEN[1] + 12 + 30,
 )
 QUOTE_MIN_LEN: Final[int] = 4
+# 소개 글 마지막 문장에 들어가면 안 되는 대상 문구(누구에게 맞는지는 추천 한 줄에만 쓴다)
+AUDIENCE_PHRASES: Final[tuple[str, ...]] = ("시청자에게", "분께", "분들께", "잘 맞습니다", "어울립니다")
 
 
 def _numbers(text: str) -> set[str]:
@@ -253,6 +255,9 @@ def check_card(
     if not BODY_LEN[0] <= len(card.body) <= BODY_LEN[1]:
         problems.append(f"body 길이 {len(card.body)}자({BODY_LEN[0]}~{BODY_LEN[1]}자)")
     sentences = len(SENTENCE_END_RE.findall(card.body))
+    body_sentences = [s for s in SENTENCE_END_RE.split(card.body.strip()) if s.strip()]
+    if body_sentences and any(phrase in body_sentences[-1] for phrase in AUDIENCE_PHRASES):
+        problems.append("소개 글 마지막 문장이 시청자 대상 문장이다(누구에게 맞는지는 추천 한 줄에만)")
     if not BODY_SENTENCES[0] <= sentences <= BODY_SENTENCES[1]:
         problems.append(f"body 문장 수 {sentences}({BODY_SENTENCES[0]}~{BODY_SENTENCES[1]}문장)")
     if not RECOMMEND_LEN[0] <= len(card.recommend) <= RECOMMEND_LEN[1]:
