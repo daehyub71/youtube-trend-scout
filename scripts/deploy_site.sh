@@ -119,7 +119,7 @@ PYEOF
 # 자료의 site.json 이 ranking_public=false 여야 한다(없거나 true · 읽기 실패면 중단 — 가짜 자료 배포 방지).
 # grep 오류(종료 코드 2)는 통과로 치지 않는다(닫힌 쪽으로 실패).
 check_no_rank() {
-  local keys pattern hits code
+  local code
   if [ "$DRY" = 1 ]; then
     echo "[dry-run] 순위 키 검사: $SITE_DIR/site.json(ranking_public=false) · $SITE_DIR · $ROOT/web/out (RANKING_ONLY_KEYS)"
     return 0
@@ -138,21 +138,14 @@ PYEOF
   then
     die "$SITE_DIR/site.json 이 없거나 ranking_public 이 false 가 아니다 — 배포하지 않았다"
   fi
-  # RANKING_ONLY_KEYS 를 모듈에서 읽는다(목록을 여기에 따로 적지 않는다)
-  keys="$("$PY" -c 'import sys; sys.path.insert(0, sys.argv[1]); from pipeline.site_schema import RANKING_ONLY_KEYS; print("|".join(sorted(RANKING_ONLY_KEYS)))' "$ROOT")" \
-    || die "RANKING_ONLY_KEYS 를 읽지 못했다 — 배포하지 않았다"
-  if [ -z "$keys" ]; then
-    die "RANKING_ONLY_KEYS 가 비었다 — 배포하지 않았다"
-  fi
-  pattern='\\?"('"$keys"')\\?"[[:space:]]*:'
-  hits="$(grep -rlE "$pattern" "$SITE_DIR" "$ROOT/web/out" 2>/dev/null)"
+  # 순위 전용 키에 값이 있는지(비운 칸 null 은 통과) — scripts/check_no_rank.py, 오류는 닫힌 쪽으로 실패
+  "$PY" "$ROOT/scripts/check_no_rank.py" "$SITE_DIR" "$ROOT/web/out"
   code=$?
-  if [ "$code" -eq 0 ]; then
-    echo "$hits" >&2
-    die "공개 자료 또는 빌드 결과에 순위 키가 있다 — 배포하지 않았다"
+  if [ "$code" -eq 1 ]; then
+    die "공개 자료 또는 빌드 결과에 순위 값이 있다 — 배포하지 않았다"
   fi
-  if [ "$code" -ne 1 ]; then
-    die "순위 키 검사(grep)가 오류로 끝났다(종료 코드 $code) — 배포하지 않았다"
+  if [ "$code" -ne 0 ]; then
+    die "순위 검사가 오류로 끝났다(종료 코드 $code) — 배포하지 않았다"
   fi
   return 0
 }
