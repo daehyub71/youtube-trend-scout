@@ -90,6 +90,34 @@ THEMES: Final[dict[str, dict[str, str]]] = {
         "base-rgb": "251,248,241",
         "tint": "#F3EEE2",
     },
+    # 국내 여행: 동백 빨강 + 쪽빛 남색, 한지 바탕(12-18)
+    "travel-korea": {
+        "acc": "#B91C1C",
+        "acc-dark": "#7F1D1D",
+        "acc-soft": "#FDECEC",
+        "acc-mid": "#F5B5B5",
+        "line": "#EBDCD8",
+        "sub": "#1D4E89",
+        "sub-soft": "#E2ECF7",
+        "sub-soft2": "#D3E2F3",
+        "base": "#FBF8F4",
+        "base-rgb": "251,248,244",
+        "tint": "#F6ECE8",
+    },
+    # 해외 여행: 지중해 청록 + 노을 주황, 옅은 하늘 바탕(12-18)
+    "travel-abroad": {
+        "acc": "#0E7490",
+        "acc-dark": "#155E75",
+        "acc-soft": "#E0F3F7",
+        "acc-mid": "#A5DCE7",
+        "line": "#D5E6EA",
+        "sub": "#B45309",
+        "sub-soft": "#FDF0DC",
+        "sub-soft2": "#FAE3C2",
+        "base": "#F4FAFB",
+        "base-rgb": "244,250,251",
+        "tint": "#E6F3F6",
+    },
 }
 # 화면 제목에서 뗄 그림 문자(국기 · 기호 · 변형 선택자)
 _PICTO_RE: Final[re.Pattern[str]] = re.compile("[\U0001F000-\U0001FAFF\u2600-\u27BF\uFE0F\u200D]")
