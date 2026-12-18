@@ -148,7 +148,7 @@ def refresh_tags(
         "tags": 새로 찾은 태그 총수}.
     """
     summary = {"channels": 0, "tagged": 0, "tags": 0}
-    for cid in store.channels_for_topic(topic):
+    for cid in store.channels_for_topic(topic, include_graduated=True):
         info = store.channel_info(cid)
         if info is None:
             continue

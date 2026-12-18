@@ -30,5 +30,21 @@
     "conditions_text": "올해 올린 긴 영상 중 책 리뷰 영상 10편 이상 · 최근 90일 안에 일반 영상 공개",
     "min_topic_long_videos": 10,
     "active_days": 90
+  },
+  "travel-korea-longform": {
+    "topic": "travel-korea",
+    "title": "요즘 뜨는 국내 여행 유튜버 TOP10",
+    "conditions": {},
+    "conditions_text": "올해 올린 긴 영상 중 국내 여행 영상 10편 이상 · 최근 90일 안에 일반 영상 공개",
+    "min_topic_long_videos": 10,
+    "active_days": 90
+  },
+  "travel-abroad-longform": {
+    "topic": "travel-abroad",
+    "title": "요즘 뜨는 해외 여행 유튜버 TOP10",
+    "conditions": {},
+    "conditions_text": "올해 올린 긴 영상 중 해외 여행 영상 10편 이상 · 최근 90일 안에 일반 영상 공개",
+    "min_topic_long_videos": 10,
+    "active_days": 90
   }
 }

@@ -130,24 +130,10 @@
       "status": "planned"
     },
     {
-      "key": "travel-japan",
-      "label": "일본 여행",
+      "key": "travel-abroad",
+      "label": "해외 여행",
       "field": "travel",
-      "bg": "/topic-bg/travel-japan.jpg",
-      "status": "planned"
-    },
-    {
-      "key": "travel-sea",
-      "label": "동남아 여행",
-      "field": "travel",
-      "bg": "/topic-bg/travel-sea.jpg",
-      "status": "planned"
-    },
-    {
-      "key": "travel-europe",
-      "label": "유럽/장기 여행",
-      "field": "travel",
-      "bg": "/topic-bg/travel-europe.jpg",
+      "bg": "/topic-bg/travel-abroad.jpg",
       "status": "planned"
     },
     {

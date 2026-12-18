@@ -125,7 +125,7 @@ def pick_videos(
                 add(v, "episode")
 
     week_videos = []
-    for channel_id in store.channels_for_topic(topic_key):
+    for channel_id in store.channels_for_topic(topic_key, include_graduated=True):
         # 주제에서 빠진 채널(방송사 모음 · 주제 아님)의 영상은 주간 후보로 고르지 않는다.
         if allowed is not None and channel_id not in allowed:
             continue

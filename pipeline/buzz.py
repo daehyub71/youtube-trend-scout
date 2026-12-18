@@ -89,7 +89,7 @@ def week_videos(
 def channel_titles_for(store: Store, topic: str) -> dict[str, str]:
     """주제에 연결된 채널의 이름 사전(차단 채널 제외)."""
     titles: dict[str, str] = {}
-    for cid in store.channels_for_topic(topic):
+    for cid in store.channels_for_topic(topic, include_graduated=True):
         info = store.channel_info(cid)
         if info is not None:
             titles[cid] = str(info["title"])

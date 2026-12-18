@@ -201,7 +201,7 @@ def topic_growth(
     until = _fmt(_parse(now_iso))
     since = _fmt(_parse(now_iso) - timedelta(days=days))
     results: list[GrowthResult] = []
-    for channel_id in store.channels_for_topic(topic_key):
+    for channel_id in store.channels_for_topic(topic_key, include_graduated=True):
         res = channel_growth(store, channel_id, since, until, cfg)
         if res is not None:
             results.append(res)

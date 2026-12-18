@@ -520,3 +520,17 @@ def test_export_site_episodes_newest_added_first(world: Store) -> None:
         ranking_public=False, bundles=bundles, now=NOW, intros=None,
     )
     assert [e["key"] for e in files["site.json"]["episodes"]] == [later, EP]
+
+
+def test_export_site_output_mode_default_follows_site_switch() -> None:
+    from pipeline.export_site import output_mode
+
+    assert output_mode({"ranking_public": False}, ranked_preview=False) == (False, "site")
+    assert output_mode({"ranking_public": True}, ranked_preview=False) == (True, "site")
+
+
+def test_export_site_output_mode_ranked_preview_uses_separate_folder() -> None:
+    from pipeline.export_site import output_mode
+
+    # 미리보기용 순위 화면은 공개 자료 폴더와 섞이지 않게 따로 쓴다
+    assert output_mode({"ranking_public": False}, ranked_preview=True) == (True, "site-preview")

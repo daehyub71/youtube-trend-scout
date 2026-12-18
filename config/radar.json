@@ -152,35 +152,16 @@
       "google_term": "국내여행",
       "supply_query": "국내여행 브이로그"
     },
-    "travel-japan": {
+    "travel-abroad": {
       "naver_keywords": [
+        "해외여행",
         "일본여행",
-        "도쿄 여행",
-        "오사카 여행",
-        "후쿠오카 여행"
-      ],
-      "google_term": "일본여행",
-      "supply_query": "일본여행 브이로그"
-    },
-    "travel-sea": {
-      "naver_keywords": [
         "동남아 여행",
-        "다낭 여행",
-        "방콕 여행",
-        "베트남 여행"
-      ],
-      "google_term": "동남아 여행",
-      "supply_query": "동남아 여행 브이로그"
-    },
-    "travel-europe": {
-      "naver_keywords": [
         "유럽여행",
-        "세계여행",
-        "배낭여행",
-        "장기여행"
+        "세계여행"
       ],
-      "google_term": "유럽여행",
-      "supply_query": "세계여행 브이로그"
+      "google_term": "해외여행",
+      "supply_query": "해외여행 브이로그"
     },
     "month-living": {
       "naver_keywords": [

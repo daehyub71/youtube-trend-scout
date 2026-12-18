@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>TOP10 썸네일</title>
 <!-- 영상 썸네일(1280×720): 왼쪽 글 · 오른쪽 미리보기 그림 4장 모음. data.js(window.EP)와 같은 폴더에서 연다.
-     그림 고르기: ?pick=4,3,2,1 (순위 — 그 순위의 대표 영상 그림). ?hide=1 인 순위는 흐리게 가리고 「1위는?」(궁금증, 사용자 12-17). -->
+     그림 고르기: ?pick=4,3,2,1 (순위 — 그 순위의 대표 영상 그림). 진행자가 안 나오는 그림은 작업 폴더 thumb_pick.json({"3": "영상 id"}) → EP.thumb_override 로 바꾼다(사용자 12-18). ?hide=1 인 순위는 흐리게 가리고 「1위는?」(궁금증, 사용자 12-17). -->
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@500;700;900&family=Noto+Serif+KR:wght@700;900&display=swap" rel="stylesheet">
 <script src="data.js"></script>
 <style>
@@ -65,7 +65,8 @@
   const cards = pick.map(r => (EP.cards || []).find(c => c.rank === r)).filter(Boolean);
   // 큰 그림(maxres)이 없으면 hq 로
   document.getElementById('grid').innerHTML = cards.map(c => {
-    const hq = c.thumb || '', max = hq.replace('hqdefault', 'maxresdefault');
+    const alt = (EP.thumb_override || {})[String(c.rank)];
+    const hq = alt ? 'https://i.ytimg.com/vi/' + encodeURIComponent(alt) + '/hqdefault.jpg' : (c.thumb || ''), max = hq.replace('hqdefault', 'maxresdefault');
     const img = '<img src="' + esc(max) + '" data-fallback="' + esc(hq) + '" alt="">';
     if (hide.includes(c.rank)) return '<div class="cell hidden">' + img + '<div class="veil"><div class="q">?</div><div class="who">' + c.rank + '위는?</div></div></div>';
     return '<div class="cell">' + img + '<div class="rank">' + c.rank + '위</div></div>';

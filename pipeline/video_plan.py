@@ -11,7 +11,7 @@ import re
 from datetime import UTC, datetime, timedelta, timezone
 from typing import Any, Final
 
-from pipeline.schema import Episode, Script
+from pipeline.schema import Episode, EpisodeChannel, Script
 from pipeline.script import card_text, display_name
 
 # 한자어 숫자 글자(0~9)
@@ -43,6 +43,8 @@ _SUBSP: Final[re.Pattern[str]] = re.compile(
 _TAG_RE: Final[re.Pattern[str]] = re.compile(r"\[[^\]]{1,10}\]")
 # 카드에서 대표 영상 뒤에 번갈아 보여 줄 최근 영상 수
 RECENT_THUMBS: Final[int] = 3
+# 유튜브 카드는 채널 소개가 시작되고 이만큼 뒤에 띄운다(순위 숫자가 먼저 보이게)
+CARD_DELAY_S: Final[float] = 5.0
 
 # 편(주제)마다 영상 화면 색 — video/show.html · thumb.html 의 CSS 변수(--이름)를 덮는다.
 # 없는 주제는 기본(등산 편 색). 사용자 12-17 「2편은 배경색 · 배경 그림을 다르게」.
@@ -73,6 +75,20 @@ THEMES: Final[dict[str, dict[str, str]]] = {
         "base": "#F8F6FD",
         "base-rgb": "248,246,253",
         "tint": "#EFEAFB",
+    },
+    # 넷째 편 책 리뷰: 숲 초록 + 겨자 금색, 크림 종이 바탕
+    "books": {
+        "acc": "#2F6B4F",
+        "acc-dark": "#1F4D38",
+        "acc-soft": "#E4F0E8",
+        "acc-mid": "#A9CDB7",
+        "line": "#E3DDCF",
+        "sub": "#A16207",
+        "sub-soft": "#FBF0D5",
+        "sub-soft2": "#F6E4B8",
+        "base": "#FBF8F1",
+        "base-rgb": "251,248,241",
+        "tint": "#F3EEE2",
     },
 }
 # 화면 제목에서 뗄 그림 문자(국기 · 기호 · 변형 선택자)
@@ -436,12 +452,62 @@ def _ko_date(iso: str) -> str:
     return f"{local.year}년 {local.month}월 {local.day}일"
 
 
-def description(episode: Episode, chapter_lines: list[str]) -> str:
-    """유튜브 설명란 초안을 만든다(제목 · 기준 · 자체 집계 고지 · AI 고지 · 챕터 · 채널 링크).
+def latest_video(ch: EpisodeChannel, skip: set[str] | None = None) -> str | None:
+    """채널의 최신 영상 id(운영자가 뺀 영상은 건너뜀). recent_video_ids 는 최신순이다.
+
+    Args:
+        ch: 편 채널 자료.
+        skip: 쓰지 않을 영상 id.
+
+    Returns:
+        영상 id, 없으면 None.
+    """
+    for vid in ch.recent_video_ids:
+        if vid not in (skip or set()):
+            return vid
+    return None
+
+
+def _watch(vid: str) -> str:
+    """영상 id → 유튜브 시청 주소."""
+    return f"https://www.youtube.com/watch?v={vid}"
+
+
+def card_lines(
+    episode: Episode, scenes: list[dict[str, Any]], names: dict[str, str], skip: set[str] | None = None
+) -> list[str]:
+    """유튜브 카드(재생 중 오른쪽 위 링크)용 줄: 카드 장면 시작 + 5초 · 순위 · 이름 · 최신 영상 링크.
+
+    Args:
+        episode: 편 자료 묶음.
+        scenes: timeline 의 장면 목록(10위 → 1위 순).
+        names: 카드 키(r10 …) → 채널 이름.
+        skip: 쓰지 않을 영상 id.
+
+    Returns:
+        「m:ss N위 이름 주소」 줄 목록(최신 영상이 없는 채널은 뺀다).
+    """
+    by_rank = {ch.rank: ch for ch in episode.channels}
+    out: list[str] = []
+    for scene in scenes:
+        if scene.get("kind") != "card" or scene.get("rank") not in by_rank:
+            continue
+        rank = int(scene["rank"])
+        vid = latest_video(by_rank[rank], skip)
+        if vid is None:
+            continue
+        name = names.get(str(scene["key"]), display_name(by_rank[rank].title))
+        out.append(f"{_ts_chapter(float(scene['start']) + CARD_DELAY_S)} {rank}위 {name} {_watch(vid)}")
+    return out
+
+
+def description(episode: Episode, chapter_lines: list[str], skip: set[str] | None = None) -> str:
+    """유튜브 설명란 초안을 만든다(제목 · 기준 · 자체 집계 고지 · AI 고지 · 챕터 · 채널별 최신 영상 링크).
 
     Args:
         episode: 편 자료 묶음.
         chapter_lines: chapters 결과.
+        skip: 링크로 쓰지 않을 영상 id(운영자가 뺀 영상).
 
     Returns:
         설명란 본문(줄바꿈 포함).
@@ -460,10 +526,13 @@ def description(episode: Episode, chapter_lines: list[str]) -> str:
         "챕터",
         *chapter_lines,
         "",
-        "채널 링크",
+        "채널별 최신 영상",
     ]
+    # 사용자 12-18 「영상 링크로요」 — 채널 주소 대신 최신 영상 주소(이전: 채널 링크)
     for ch in sorted(episode.channels, key=lambda c: c.rank):
-        lines.append(f"{ch.rank}위 {display_name(ch.title)} https://www.youtube.com/channel/{ch.channel_id}")
+        vid = latest_video(ch, skip)
+        if vid is not None:
+            lines.append(f"{ch.rank}위 {display_name(ch.title)} {_watch(vid)}")
     return "\n".join(lines) + "\n"
 
 

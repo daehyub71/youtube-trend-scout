@@ -1,0 +1,22 @@
+{
+  // 요청 Worker(channel-radar-request). Workers Builds 는 루트 디렉토리를 web/worker 로 두고 `npx wrangler deploy` 를 돌린다.
+  "name": "channel-radar-request",
+  "main": "index.ts",
+  "compatibility_date": "2026-12-01",
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "channel-radar-requests",
+      // 운영자가 `npx wrangler d1 create channel-radar-requests` 로 만든 뒤 그 id 를 넣는다(비밀값 아님).
+      "database_id": "REPLACE_WITH_D1_ID"
+    }
+  ],
+  "vars": {
+    // 요청을 받을 사이트 출처(쉼표 구분). 이 밖의 Origin 은 403.
+    "ALLOWED_ORIGINS": "https://channel-radar-one.vercel.app,https://channel-radar-scout-dash.vercel.app"
+  }
+  // 비밀값은 여기 적지 않는다. 한 번씩 입력한다:
+  //   npx wrangler secret put TURNSTILE_SECRET
+  //   npx wrangler secret put RATE_SALT
+  // (RATE_SALT 는 임의의 긴 문자열. 바꾸면 그날까지의 횟수 줄이 다른 키가 된다.)
+}

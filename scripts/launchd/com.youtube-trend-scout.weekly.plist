@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- 매주 토요일 13:00 (맥 로컬 시각) 주간 실행: 발굴 → 스냅샷 → 배포. __ROOT__ 는 저장소 절대 경로, __HOME__ 은 홈 폴더로 바뀐다. 설치: scripts/install_launchd.sh install weekly -->
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.youtube-trend-scout.weekly</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/bin/bash</string>
+        <string>__ROOT__/scripts/weekly_run.sh</string>
+    </array>
+    <key>WorkingDirectory</key>
+    <string>__ROOT__</string>
+    <key>StartCalendarInterval</key>
+    <dict>
+        <key>Weekday</key><integer>6</integer>
+        <key>Hour</key><integer>13</integer>
+        <key>Minute</key><integer>0</integer>
+    </dict>
+    <key>AbandonProcessGroup</key>
+    <true/>
+    <key>RunAtLoad</key>
+    <false/>
+    <key>StandardOutPath</key>
+    <string>__HOME__/.cache/youtube-trend-scout/logs/launchd-weekly.out</string>
+    <key>StandardErrorPath</key>
+    <string>__HOME__/.cache/youtube-trend-scout/logs/launchd-weekly.err</string>
+</dict>
+</plist>

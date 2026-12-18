@@ -256,6 +256,7 @@ def admit(
             now=now,
         )
         store.link_topic(stats.channel_id, topic, cand.queries[0] if cand.queries else "", now)
+        store.clear_graduation(stats.channel_id, topic)  # 다시 발견되면 추적 졸업을 푼다 (F21)
         store.add_channel_snapshot(stats, now)
         counts["new" if is_new else "known"] += 1
     return counts
@@ -291,6 +292,7 @@ def admit_seeds(
             now=now,
         )
         store.link_topic(stats.channel_id, topic, "seed", now)
+        store.clear_graduation(stats.channel_id, topic)  # 다시 발견되면 추적 졸업을 푼다 (F21)
         store.add_channel_snapshot(stats, now)
         added += 1
     return added

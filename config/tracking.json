@@ -1,0 +1,5 @@
+{
+  "cap_per_topic": 200,
+  "stale_days": 120,
+  "excluded_grace_days": 14
+}

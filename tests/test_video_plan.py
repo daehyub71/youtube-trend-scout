@@ -163,7 +163,8 @@ def test_video_plan_chapters_and_description() -> None:
     text = description(ep, lines)
     assert "YouTube 공식 순위가 아닙니다" in text
     assert "AI 활용 고지" in text
-    assert "https://www.youtube.com/channel/UC01" in text
+    assert "https://www.youtube.com/watch?v=v1" in text
+    assert "https://www.youtube.com/channel/" not in text
 
 
 def test_video_plan_video_data_orders_and_thumb() -> None:
@@ -225,3 +226,33 @@ def test_video_plan_themes_use_known_css_vars() -> None:
         for name, value in theme.items():
             assert f"--{name}:" in show
             assert value.startswith("#") or name.endswith("-rgb")
+
+
+def test_video_plan_latest_video_skips_operator_removed() -> None:
+    """최신 영상 링크는 운영자가 뺀 영상을 건너뛴다(없으면 None)."""
+    from pipeline.video_plan import latest_video
+
+    ep, _script = _fixture()
+    import dataclasses
+
+    ch = dataclasses.replace(ep.channels[0], recent_video_ids=["new1", "old2"])
+    assert latest_video(ch) == "new1"
+    assert latest_video(ch, skip={"new1"}) == "old2"
+    assert latest_video(dataclasses.replace(ch, recent_video_ids=[])) is None
+
+
+def test_video_plan_card_lines_time_rank_and_link() -> None:
+    """유튜브 카드 줄: 카드 장면 시작 + 5초 · 순위 · 이름 · 최신 영상 링크, 10위 → 1위."""
+    from pipeline.video_plan import card_lines
+
+    ep, _script = _fixture()
+    scenes = [
+        {"key": "intro", "kind": "intro", "rank": None, "start": 0.0, "end": 12.0},
+        {"key": "r10", "kind": "card", "rank": 10, "start": 12.0, "end": 59.0},
+        {"key": "r09", "kind": "card", "rank": 9, "start": 59.0, "end": 106.0},
+    ]
+    lines = card_lines(ep, scenes, {"r10": "가짜채널10", "r09": "가짜채널9"})
+    assert lines == [
+        "0:17 10위 가짜채널10 https://www.youtube.com/watch?v=v1",
+        "1:04 9위 가짜채널9 https://www.youtube.com/watch?v=v1",
+    ]

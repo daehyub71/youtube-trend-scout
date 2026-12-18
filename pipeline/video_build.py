@@ -24,6 +24,7 @@ from pipeline.script import display_name
 from pipeline.video_plan import (
     BLOCK_KEYS,
     THEMES,
+    card_lines,
     chapters,
     description,
     estimate_seconds,
@@ -34,6 +35,8 @@ from pipeline.video_plan import (
 )
 
 ROOT: Final[Path] = Path(__file__).resolve().parents[1]
+# 유튜브 카드 한도(영상당)
+CARD_MAX: Final[int] = 5
 SHOW_SRC: Final[Path] = ROOT / "video" / "show.html"
 ORDINALS: Final[tuple[str, ...]] = ("첫", "둘째", "셋째", "넷째", "다섯째", "여섯째", "일곱째", "여덟째", "아홉째", "열째")
 RENDER_JS: Final[Path] = ROOT / "video" / "render.js"
@@ -210,6 +213,10 @@ def cmd_prep(key: str) -> int:
         data["ordinal"] = ORDINALS[order.index(key)] + " 편"
     if slug in THEMES:
         data["theme"] = THEMES[slug]
+    # 썸네일 칸 그림 바꾸기(진행자가 안 나오는 대표 그림 — 사용자 12-18): {"3": "영상 id"}
+    pick_path = work / "thumb_pick.json"
+    if pick_path.exists():
+        data["thumb_override"] = {str(k): str(v) for k, v in json.loads(pick_path.read_text(encoding="utf-8")).items()}
     (work / "data.js").write_text(
         "window.EP = " + json.dumps(data, ensure_ascii=False, indent=2) + ";\n", encoding="utf-8"
     )
@@ -425,9 +432,22 @@ def cmd_desc(key: str) -> int:
     work = work_dir(key)
     plan = read_tl(work)
     names = {f"r{ch.rank:02d}": display_name(ch.title) for ch in ep.channels}
-    text = description(ep, chapters(plan["scenes"], names))
+    skip_path = work / "skip_videos.json"
+    skip = {str(x["id"]) for x in json.loads(skip_path.read_text(encoding="utf-8"))} if skip_path.exists() else set()
+    text = description(ep, chapters(plan["scenes"], names), skip)
     (work / "description.md").write_text(text, encoding="utf-8")
-    print(f"desc {work / 'description.md'}")
+    # 유튜브 카드는 스튜디오에서 손으로 넣는다(영상당 최대 5개) — 운영자용 목록
+    cards = card_lines(ep, plan["scenes"], names, skip)
+    # 카드는 영상당 5개까지 — 상위 5개(5위 → 1위)를 카드로, 나머지는 설명란 링크로(사용자 12-18)
+    top = [line for line in cards if int(line.split()[1].removesuffix("위")) <= CARD_MAX]
+    rest = [line for line in cards if line not in top]
+    (work / "cards.md").write_text(
+        "유튜브 카드 — 스튜디오 → 콘텐츠 → 영상 → 편집기 → 카드 → 동영상, 시각에 맞춰 영상 주소 붙여 넣기\n\n"
+        f"넣을 카드 {len(top)}개(5위 → 1위)\n" + "\n".join(top) + "\n\n"
+        "카드 한도(5개) 밖 — 설명란 「채널별 최신 영상」에만\n" + "\n".join(rest) + "\n",
+        encoding="utf-8",
+    )
+    print(f"desc {work / 'description.md'} · 카드 {len(cards)}줄 {work / 'cards.md'}")
     return 0
 
 

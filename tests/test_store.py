@@ -222,3 +222,56 @@ def test_store_default_path_uses_cache_dir(
         s.block(CH_A, "x", NOW)
 
     assert (tmp_path / "cache" / "db.sqlite").is_file()
+
+
+def test_store_graduate_hides_channel_by_default(store: Store) -> None:
+    """졸업한 채널은 기본 목록에서 빠지고, include_graduated 로 다시 나온다."""
+    store.link_topic(CH_A, "등산", "q", NOW)
+    store.link_topic(CH_B, "등산", "q", NOW)
+    store.graduate(CH_A, "등산", "stale", NOW)
+
+    assert store.channels_for_topic("등산") == [CH_B]
+    assert store.channels_for_topic("등산", include_graduated=True) == [CH_A, CH_B]
+
+
+def test_store_graduate_is_per_topic(store: Store) -> None:
+    """졸업은 주제별이다. 다른 주제의 연결에는 영향이 없다."""
+    store.link_topic(CH_A, "등산", "q", NOW)
+    store.link_topic(CH_A, "요리", "q", NOW)
+    store.graduate(CH_A, "등산", "over_cap", NOW)
+
+    assert store.channels_for_topic("등산") == []
+    assert store.channels_for_topic("요리") == [CH_A]
+
+
+def test_store_graduated_for_topic_returns_reasons(store: Store) -> None:
+    """graduated_for_topic 은 channel_id → 사유 사전을 돌려준다."""
+    store.graduate(CH_A, "등산", "stale", NOW)
+    store.graduate(CH_B, "등산", "excluded", NOW)
+    store.graduate(CH_C, "요리", "stale", NOW)
+
+    assert store.graduated_for_topic("등산") == {CH_A: "stale", CH_B: "excluded"}
+    assert store.graduated_for_topic("없는주제") == {}
+
+
+def test_store_clear_graduation_restores_channel(store: Store) -> None:
+    """졸업을 지우면 채널이 다시 주제 목록에 나온다."""
+    store.link_topic(CH_A, "등산", "q", NOW)
+    store.graduate(CH_A, "등산", "stale", NOW)
+    store.clear_graduation(CH_A, "등산")
+
+    assert store.channels_for_topic("등산") == [CH_A]
+    assert store.graduated_for_topic("등산") == {}
+
+
+def test_store_mark_drop_keeps_first_seen_date_for_same_reason(store: Store) -> None:
+    """같은 사유가 계속 표시되면 처음 시각을 유지하고, 사유가 바뀌면 새 시각으로 바꾼다."""
+    store.mark_drop(CH_A, "등산", "low_fit", "2026-12-01T00:00:00Z")
+    store.mark_drop(CH_A, "등산", "low_fit", "2026-12-10T00:00:00Z")
+    assert store.drop_marks_for_topic("등산") == {CH_A: ("low_fit", "2026-12-01T00:00:00Z")}
+
+    store.mark_drop(CH_A, "등산", "other_topic", "2026-12-12T00:00:00Z")
+    assert store.drop_marks_for_topic("등산") == {CH_A: ("other_topic", "2026-12-12T00:00:00Z")}
+
+    store.clear_drop(CH_A, "등산")
+    assert store.drop_marks_for_topic("등산") == {}

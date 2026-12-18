@@ -21,6 +21,7 @@ describe("안내 · 요청 폼", () => {
 
   it("요청 주소가 있으면 보내기 버튼이 켜진다", () => {
     vi.stubEnv("NEXT_PUBLIC_REQUEST_URL", "https://example.invalid/requests");
+    vi.stubEnv("NEXT_PUBLIC_TURNSTILE_SITE_KEY", "0x-example");
     render(AboutPage());
     const button = screen.getByRole("button", { name: "보내기" });
     expect(button).toBeEnabled();

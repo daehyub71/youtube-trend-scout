@@ -24,10 +24,11 @@ const INFO = [
 
 /**
  * 안내 · 개인정보처리방침 · 주제 · 제외 요청 폼.
- * 요청 주소는 빌드 때 NEXT_PUBLIC_REQUEST_URL 에서 읽는다(없으면 폼이 준비 중으로 막힌다).
+ * 요청 주소는 빌드 때 NEXT_PUBLIC_REQUEST_URL, Turnstile 사이트 키는 NEXT_PUBLIC_TURNSTILE_SITE_KEY 에서 읽는다(없으면 폼이 준비 중으로 막힌다).
  */
 export default function AboutPage() {
   const endpoint = process.env.NEXT_PUBLIC_REQUEST_URL || undefined;
+  const siteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || undefined;
   return (
     <>
       <section className="border-b border-line bg-surface">
@@ -62,7 +63,7 @@ export default function AboutPage() {
             보고 싶은 주제가 있나요?
           </h2>
           <Suspense fallback={null}>
-            <RequestForm endpoint={endpoint} />
+            <RequestForm endpoint={endpoint} siteKey={siteKey} />
           </Suspense>
         </section>
       </div>

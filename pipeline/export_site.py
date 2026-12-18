@@ -597,6 +597,21 @@ def _summary_lines(files: Files, out_dir: Path, dry_run: bool) -> list[str]:
     return lines
 
 
+def output_mode(site_cfg: dict[str, Any], ranked_preview: bool) -> tuple[bool, str]:
+    """순위 공개 여부와 내보낼 폴더 이름을 정한다.
+
+    Args:
+        site_cfg: config/site.json 읽은 값.
+        ranked_preview: 운영자 미리보기용으로 순위를 켜고 따로 쓸지 여부.
+
+    Returns:
+        (ranking_public, 캐시 아래 폴더 이름).
+    """
+    if ranked_preview:
+        return True, "site-preview"
+    return bool(site_cfg.get("ranking_public", False)), "site"
+
+
 def main(argv: list[str] | None = None) -> int:
     """사이트 자료를 만들고 검사한 뒤 쓴다. API 호출은 없다.
 
@@ -608,6 +623,11 @@ def main(argv: list[str] | None = None) -> int:
     """
     parser = argparse.ArgumentParser(description="사이트 공개 자료 만들기(API 호출 없음)")
     parser.add_argument("--dry-run", action="store_true", help="만들고 검사만 하고 쓰지 않는다")
+    parser.add_argument(
+        "--ranked-preview",
+        action="store_true",
+        help="운영자 미리보기용 — 순위를 켜고 site-preview 폴더에 쓴다(공개 배포에 쓰지 않는다)",
+    )
     args = parser.parse_args(argv)
 
     db_path = cache_dir() / "db.sqlite"
@@ -627,8 +647,8 @@ def main(argv: list[str] | None = None) -> int:
     if missing:
         print(f"건너뜀: 편 자료 묶음이 없는 편 {len(missing)}개")
     intros = load_intros(cache_dir() / "episodes", bundles)
-    ranking_public = bool(site_cfg.get("ranking_public", False))
-    out_dir = cache_dir() / "site"
+    ranking_public, folder = output_mode(site_cfg, args.ranked_preview)
+    out_dir = cache_dir() / folder
     with Store(db_path) as store:
         files, allowed = build_site(
             store,

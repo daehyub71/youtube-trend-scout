@@ -98,6 +98,20 @@ CREATE TABLE IF NOT EXISTS topic_exclusions (
     decided_at TEXT NOT NULL,
     PRIMARY KEY (channel_id, topic)
 );
+CREATE TABLE IF NOT EXISTS topic_graduations (
+    channel_id TEXT NOT NULL,
+    topic TEXT NOT NULL,
+    reason TEXT NOT NULL,
+    graduated_at TEXT NOT NULL,
+    PRIMARY KEY (channel_id, topic)
+);
+CREATE TABLE IF NOT EXISTS topic_drop_marks (
+    channel_id TEXT NOT NULL,
+    topic TEXT NOT NULL,
+    reason TEXT NOT NULL,
+    since TEXT NOT NULL,
+    PRIMARY KEY (channel_id, topic)
+);
 CREATE TABLE IF NOT EXISTS episode_results (
     episode_key TEXT NOT NULL,
     video_id TEXT NOT NULL,
@@ -323,22 +337,122 @@ class Store:
             short_count=int(str(data.get("short_count", 0))),
         )
 
-    def channels_for_topic(self, topic: str) -> list[str]:
+    def channels_for_topic(self, topic: str, include_graduated: bool = False) -> list[str]:
         """주제에 연결된 채널 ID 를 정렬해 돌려준다. 차단된 채널은 뺀다.
+
+        졸업한 채널(topic_graduations)은 기본으로 뺀다. 일일 스냅샷만 기본값을 쓰고,
+        순위 · 검토 · 요약처럼 전체가 필요한 곳은 include_graduated=True 를 준다.
+
+        Args:
+            topic: 주제 이름.
+            include_graduated: True 면 졸업한 채널도 넣는다.
+
+        Returns:
+            channel_id 오름차순 목록.
+        """
+        sql = (
+            "SELECT channel_id FROM channel_topics "
+            "WHERE topic = ? AND channel_id NOT IN (SELECT channel_id FROM blocklist)"
+        )
+        if not include_graduated:
+            sql += " AND channel_id NOT IN (SELECT channel_id FROM topic_graduations WHERE topic = ?)"
+        sql += " ORDER BY channel_id"
+        params: tuple[str, ...] = (topic,) if include_graduated else (topic, topic)
+        rows = self._conn.execute(sql, params).fetchall()
+        return [str(r[0]) for r in rows]
+
+    def graduate(self, channel_id: str, topic: str, reason: str, now: str) -> None:
+        """채널을 주제의 추적에서 졸업시킨다(일일 스냅샷 대상에서 뺀다). 같은 연결이면 덮어쓴다.
+
+        Args:
+            channel_id: 채널 ID.
+            topic: 주제 이름.
+            reason: 졸업 사유("stale" · "excluded" · "over_cap").
+            now: 졸업 시각 ISO 8601.
+        """
+        self._conn.execute(
+            "INSERT OR REPLACE INTO topic_graduations (channel_id, topic, reason, graduated_at) "
+            "VALUES (?, ?, ?, ?)",
+            (channel_id, topic, reason, now),
+        )
+        self._conn.commit()
+
+    def clear_graduation(self, channel_id: str, topic: str) -> None:
+        """졸업을 지운다. 발굴에서 다시 연결된 채널에 쓴다.
+
+        Args:
+            channel_id: 채널 ID.
+            topic: 주제 이름.
+        """
+        self._conn.execute(
+            "DELETE FROM topic_graduations WHERE channel_id = ? AND topic = ?",
+            (channel_id, topic),
+        )
+        self._conn.commit()
+
+    def graduated_for_topic(self, topic: str) -> dict[str, str]:
+        """주제의 졸업 채널과 사유를 돌려준다.
 
         Args:
             topic: 주제 이름.
 
         Returns:
-            channel_id 오름차순 목록.
+            channel_id → 사유 사전.
         """
         rows = self._conn.execute(
-            "SELECT channel_id FROM channel_topics "
-            "WHERE topic = ? AND channel_id NOT IN (SELECT channel_id FROM blocklist) "
-            "ORDER BY channel_id",
+            "SELECT channel_id, reason FROM topic_graduations WHERE topic = ? ORDER BY channel_id",
             (topic,),
         ).fetchall()
-        return [str(r[0]) for r in rows]
+        return {str(r[0]): str(r[1]) for r in rows}
+
+    def mark_drop(self, channel_id: str, topic: str, reason: str, now: str) -> None:
+        """순위에서 빠진 사유가 처음 보인 시각을 기록한다(유예 계산용).
+
+        같은 사유가 이어지면 처음 시각을 그대로 두고, 사유가 바뀌면 now 로 바꾼다.
+
+        Args:
+            channel_id: 채널 ID.
+            topic: 주제 이름.
+            reason: 제외 사유(operator_excluded · low_fit · other_topic).
+            now: 이번 실행 시각 ISO 8601.
+        """
+        self._conn.execute(
+            "INSERT INTO topic_drop_marks (channel_id, topic, reason, since) VALUES (?, ?, ?, ?) "
+            "ON CONFLICT(channel_id, topic) DO UPDATE SET "
+            "since = CASE WHEN topic_drop_marks.reason = excluded.reason "
+            "THEN topic_drop_marks.since ELSE excluded.since END, "
+            "reason = excluded.reason",
+            (channel_id, topic, reason, now),
+        )
+        self._conn.commit()
+
+    def clear_drop(self, channel_id: str, topic: str) -> None:
+        """제외 표시(유예 기록)를 지운다.
+
+        Args:
+            channel_id: 채널 ID.
+            topic: 주제 이름.
+        """
+        self._conn.execute(
+            "DELETE FROM topic_drop_marks WHERE channel_id = ? AND topic = ?",
+            (channel_id, topic),
+        )
+        self._conn.commit()
+
+    def drop_marks_for_topic(self, topic: str) -> dict[str, tuple[str, str]]:
+        """주제의 제외 표시를 돌려준다.
+
+        Args:
+            topic: 주제 이름.
+
+        Returns:
+            channel_id → (사유, 처음 표시 시각) 사전.
+        """
+        rows = self._conn.execute(
+            "SELECT channel_id, reason, since FROM topic_drop_marks WHERE topic = ?",
+            (topic,),
+        ).fetchall()
+        return {str(r[0]): (str(r[1]), str(r[2])) for r in rows}
 
     def block(self, channel_id: str, reason: str, now: str) -> None:
         """채널을 차단 목록에 넣는다. 이미 있으면 사유 · 시각을 갱신한다.

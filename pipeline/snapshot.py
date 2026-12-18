@@ -26,6 +26,13 @@ from pipeline.metrics import close_calls, compute_metrics, rank, topic_fit
 from pipeline.models import ChannelMetrics, ChannelStats, VideoStats
 from pipeline.paths import cache_dir
 from pipeline.store import Store
+from pipeline.tracking import (
+    TrackInfo,
+    TrackingConfig,
+    load_config,
+    load_protected,
+    select_graduations,
+)
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 LONG_PLAYLIST_ITEMS = 15
@@ -34,6 +41,7 @@ CHANNEL_CHUNK = 50
 PURGE_DAYS = 30
 RANK_ROWS_SHOWN = 40
 DROPPED_ROWS_SHOWN = 30
+DROP_REASONS = ("operator_excluded", "low_fit", "other_topic")
 
 
 def snapshot_channel(
@@ -196,7 +204,7 @@ def ranking_table(
         last_upload_at · close_call · fit · dropped 줄 목록.
     """
     entries: dict[str, tuple[ChannelMetrics, dict[str, object], float, float]] = {}
-    for cid in store.channels_for_topic(topic):
+    for cid in store.channels_for_topic(topic, include_graduated=True):
         m = store.latest_metrics(cid)
         if m is None:
             continue
@@ -247,6 +255,69 @@ def ranking_table(
     return rows
 
 
+def graduate_topic(
+    topic: str,
+    store: Store,
+    table: list[dict[str, Any]],
+    now: str,
+    cfg: TrackingConfig,
+    protected: set[str],
+) -> dict[str, int]:
+    """주제의 추적 졸업을 계산해 저장한다 (F21). 졸업 대상은 활성 채널 중에서만 고른다.
+
+    제외 사유(운영자 · 적합도 · 다른 주제)가 처음 보인 시각을 먼저 갱신한 뒤 판정한다.
+
+    Args:
+        topic: 주제 이름.
+        store: 저장소.
+        table: ranking_table 결과(같은 실행의 순위표).
+        now: 현재 시각 ISO 8601.
+        cfg: 추적 설정.
+        protected: 졸업시키지 않을 channel_id 집합.
+
+    Returns:
+        사유별 새 졸업 수 {"stale", "excluded", "over_cap"}.
+    """
+    rows = {str(r["channel_id"]): r for r in table}
+    active = store.channels_for_topic(topic)
+    for cid in active:
+        row = rows.get(cid)
+        reason = row["dropped"] if row else None
+        if reason in DROP_REASONS:
+            store.mark_drop(cid, topic, str(reason), now)
+        else:
+            store.clear_drop(cid, topic)
+
+    marks = store.drop_marks_for_topic(topic)
+    infos: list[TrackInfo] = []
+    for cid in active:
+        row = rows.get(cid)
+        mark = marks.get(cid)
+        avg = row["avg_views_recent"] if row else None
+        infos.append(
+            TrackInfo(
+                channel_id=cid,
+                last_upload_at=(row["last_upload_at"] or None) if row else None,
+                avg_views_recent=None if avg is None else float(avg),
+                excluded_reason=mark[0] if mark else None,
+                excluded_since=mark[1] if mark else None,
+            )
+        )
+    graduations = select_graduations(
+        infos,
+        now=now,
+        cap=cfg.cap_per_topic,
+        stale_days=cfg.stale_days,
+        excluded_grace_days=cfg.excluded_grace_days,
+        protected=protected,
+    )
+    counts = {"stale": 0, "excluded": 0, "over_cap": 0}
+    for cid, reason in graduations.items():
+        store.graduate(cid, topic, reason, now)
+        counts[reason] += 1
+    return counts
+
+
 def main(argv: list[str] | None = None) -> int:
     """스냅샷 한 번(또는 --no-fetch 로 순위표만)을 돌리고 저장·출력한다.
 
@@ -261,6 +332,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="일일 스냅샷과 순위표")
     parser.add_argument("--topic", required=True)
     parser.add_argument("--no-fetch", action="store_true", help="API 없이 저장된 최신 지표로 순위표만")
+    parser.add_argument("--no-graduate", action="store_true", help="추적 졸업 계산을 건너뛴다")
     args = parser.parse_args(argv)
 
     topic_cfg = json.loads((PROJECT_ROOT / "config" / "topics.json").read_text(encoding="utf-8"))[args.topic]
@@ -269,6 +341,7 @@ def main(argv: list[str] | None = None) -> int:
     now_dt = datetime.now(UTC)
     now = _iso(now_dt)
     summary_line = "API 호출 없음 (--no-fetch)"
+    grad_line = ""
     with Store() as store:
         if not args.no_fetch:
             key = load_env(PROJECT_ROOT / ".env").get("YOUTUBE_API_KEY", "")
@@ -292,7 +365,17 @@ def main(argv: list[str] | None = None) -> int:
                 f"파일 정리 {summary['files']} · 오늘 누적 유닛 {summary['units']}"
             )
         table = ranking_table(args.topic, store, **kwargs)
+        if not args.no_fetch and not args.no_graduate and summary["channels"] > 0:
+            cfg = load_config(PROJECT_ROOT / "config" / "tracking.json")
+            protected = load_protected(cache_dir() / "episodes")
+            counts = graduate_topic(args.topic, store, table, now, cfg, protected)
+            grad_line = (
+                f"졸업 {sum(counts.values())} (stale {counts['stale']} · excluded {counts['excluded']} · "
+                f"over_cap {counts['over_cap']}) · 남은 추적 {len(store.channels_for_topic(args.topic))}"
+            )
     print(summary_line)
+    if grad_line:
+        print(grad_line)
 
     kept = [r for r in table if r["dropped"] is None]
     dropped = [r for r in table if r["dropped"] is not None]

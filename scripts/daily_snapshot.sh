@@ -15,13 +15,31 @@ DAY="$(date +%Y%m%d)"
 LOG="$LOG_DIR/daily-$DAY.log"
 RECORD="$LOG_DIR/daily-$DAY.json"
 RESULTS="$(mktemp)"
-trap 'rm -f -- "$RESULTS"' EXIT
+trap 'rm -f -- "$RESULTS"; release_run_lock' EXIT
 
 log() { printf '%s %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*" >> "$LOG"; }
 START_ISO="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 
+# 주간 실행과 겹치지 않게 같은 잠금을 쓴다(최대 30분 기다린다)
+. "$ROOT/scripts/lock.sh"
+if ! take_run_lock 1800; then
+  log "잠금을 30분 기다렸지만 풀리지 않았다 — 중단"
+  osascript -e 'on run argv' \
+    -e 'display notification (item 1 of argv) with title "채널 레이더"' \
+    -e 'end run' "채널 레이더 매일 스냅샷을 건너뜀: 다른 실행이 끝나지 않음" >> "$LOG" 2>&1
+  exit 1
+fi
+
 # 저장소 설정이 있는 주제 키만 쓴다
-mapfile -t TOPICS < <("$PY" -c 'import json,sys; print("\n".join(json.load(open(sys.argv[1], encoding="utf-8")).keys()))' "$ROOT/config/topics.json")
+# 맥 기본 bash 3.2 에는 mapfile 이 없어 while read 로 읽는다(12-18 첫 예약 실행 실패)
+TOPICS=()
+while IFS= read -r LINE; do
+  [ -n "$LINE" ] && TOPICS+=("$LINE")
+done < <("$PY" -c 'import json,sys; print("\n".join(json.load(open(sys.argv[1], encoding="utf-8")).keys()))' "$ROOT/config/topics.json")
+if [ "${#TOPICS[@]}" -eq 0 ]; then
+  log "주제 목록이 비었다 — 중단"
+  exit 1
+fi
 log "=== 시작 $START_ISO · 주제 ${#TOPICS[*]}개 ==="
 
 FAILED=()
