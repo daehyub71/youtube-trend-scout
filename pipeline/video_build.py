@@ -23,6 +23,7 @@ from pipeline.schema_io import episode_from_dict, script_from_dict
 from pipeline.script import display_name
 from pipeline.video_plan import (
     BLOCK_KEYS,
+    THEMES,
     chapters,
     description,
     estimate_seconds,
@@ -34,6 +35,7 @@ from pipeline.video_plan import (
 
 ROOT: Final[Path] = Path(__file__).resolve().parents[1]
 SHOW_SRC: Final[Path] = ROOT / "video" / "show.html"
+ORDINALS: Final[tuple[str, ...]] = ("첫", "둘째", "셋째", "넷째", "다섯째", "여섯째", "일곱째", "여덟째", "아홉째", "열째")
 RENDER_JS: Final[Path] = ROOT / "video" / "render.js"
 TOPIC_BG_DIR: Final[Path] = ROOT / "web" / "public" / "topic-bg"
 CONFIG_DIR: Final[Path] = ROOT / "config"
@@ -202,11 +204,19 @@ def cmd_prep(key: str) -> int:
     skip_path = work / "skip_videos.json"
     skip = {str(x["id"]) for x in json.loads(skip_path.read_text(encoding="utf-8"))} if skip_path.exists() else set()
     data = video_data(ep, script, topic_name=label, titles=video_titles(ids), skip=skip)
+    # 「· 첫 편」「· 둘째 편」 — config/episodes.json 의 편 순서
+    order = list(json.loads((ROOT / "config" / "episodes.json").read_text(encoding="utf-8")))
+    if key in order and order.index(key) < len(ORDINALS):
+        data["ordinal"] = ORDINALS[order.index(key)] + " 편"
+    if slug in THEMES:
+        data["theme"] = THEMES[slug]
     (work / "data.js").write_text(
         "window.EP = " + json.dumps(data, ensure_ascii=False, indent=2) + ";\n", encoding="utf-8"
     )
-    bg = TOPIC_BG_DIR / f"{slug}.jpg"
-    if slug and bg.exists():
+    # 영상 전용 배경(작업 폴더 bg_video.jpg)이 있으면 그것을, 없으면 사이트 주제 배경을 쓴다
+    custom = work / "bg_video.jpg"
+    bg = custom if custom.exists() else TOPIC_BG_DIR / f"{slug}.jpg"
+    if bg == custom or (slug and bg.exists()):
         shutil.copyfile(bg, work / "bg.jpg")
     else:
         print(f"경고: 주제 배경 없음 ({slug or '주제 미지정'}) — bg.jpg 를 만들지 않았다")

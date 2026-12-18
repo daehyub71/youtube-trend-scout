@@ -10,9 +10,11 @@
 <script src="data.js"></script>
 <script src="tl.js"></script>
 <style>
+/* 편마다 색: data.js EP.theme 이 이 값을 덮는다(기본 = 등산 편, 사용자 12-17 「배경색은 다르게」) */
+:root{--acc:#B92D72;--acc-dark:#94225A;--acc-soft:#FCE9EE;--acc-mid:#F2B3C2;--line:#EADCDF;--sub:#2E6B77;--sub-soft:#E3EFF1;--sub-soft2:#DCEBEC;--base:#FBF7F5;--base-rgb:251,247,245;--tint:#F2EBF7}
 *{box-sizing:border-box;margin:0;padding:0}
-html,body{width:1920px;height:1080px;overflow:hidden;background:#FBF7F5}
-#root{position:absolute;left:0;top:0;width:1920px;height:1080px;overflow:hidden;background:#FBF7F5;font-family:'Noto Sans KR',sans-serif;color:#1E2A33}
+html,body{width:1920px;height:1080px;overflow:hidden;background:var(--base)}
+#root{position:absolute;left:0;top:0;width:1920px;height:1080px;overflow:hidden;background:var(--base);font-family:'Noto Sans KR',sans-serif;color:#1E2A33}
 .scene{position:absolute;left:0;top:0;width:1920px;height:1080px;overflow:hidden;display:none}
 .abs{position:absolute}
 .serif{font-family:'Noto Serif KR',serif}
@@ -23,6 +25,7 @@ html,body{width:1920px;height:1080px;overflow:hidden;background:#FBF7F5}
 <script>
 (function () {
   const EP = window.EP || {};
+  Object.entries(EP.theme || {}).forEach(([k, v]) => document.documentElement.style.setProperty('--' + k, String(v)));
   const TLD = window.TL || { scenes: [] };
   const root = document.getElementById('root');
 
@@ -60,24 +63,24 @@ html,body{width:1920px;height:1080px;overflow:hidden;background:#FBF7F5}
   function buildIntro(s) {
     const n = document.createElement('div'); n.className = 'scene';
     const words = String(EP.title || '').split(' ');
-    const titleHtml = esc(EP.title || '').replace('TOP10', '<span style="color:#B92D72">TOP10</span>');
+    const titleHtml = esc(EP.title || '').replace('TOP10', '<span style="color:var(--acc)">TOP10</span>');
     n.innerHTML =
       '<img class="bgimg" src="' + esc(EP.bg || 'bg.jpg') + '" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover">' +
-      '<div style="position:absolute;inset:0;background:linear-gradient(90deg,rgba(251,247,245,0.95) 0%,rgba(251,247,245,0.86) 38%,rgba(251,247,245,0) 66%)"></div>' +
+      '<div style="position:absolute;inset:0;background:linear-gradient(90deg,rgba(var(--base-rgb),0.95) 0%,rgba(var(--base-rgb),0.86) 38%,rgba(var(--base-rgb),0) 66%)"></div>' +
       '<div class="col" style="position:absolute;left:120px;top:120px;width:900px;display:flex;flex-direction:column;gap:36px">' +
         '<div class="i0" style="display:flex;align-items:center;gap:16px">' +
-          '<svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="17" fill="none" stroke="#B92D72" stroke-width="3"></circle><circle cx="20" cy="20" r="9" fill="none" stroke="#B92D72" stroke-width="3"></circle><circle cx="20" cy="20" r="3" fill="#B92D72"></circle></svg>' +
+          '<svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="17" fill="none" stroke="var(--acc)" stroke-width="3"></circle><circle cx="20" cy="20" r="9" fill="none" stroke="var(--acc)" stroke-width="3"></circle><circle cx="20" cy="20" r="3" fill="var(--acc)"></circle></svg>' +
           '<span style="font-size:30px;font-weight:700;letter-spacing:0.02em">채널 레이더</span>' +
-          '<span style="font-size:24px;color:#56656F">· 첫 편</span>' +
+          (EP.ordinal ? '<span style="font-size:24px;color:#56656F">· ' + esc(EP.ordinal) + '</span>' : '') +
         '</div>' +
         '<h1 class="i1" style="margin:0;font-family:\'Noto Serif KR\',serif;font-weight:700;font-size:112px;line-height:1.12;letter-spacing:-0.02em;word-break:keep-all;text-wrap:balance">' + titleHtml + '</h1>' +
-        '<div class="i2" style="display:flex;flex-direction:column;gap:14px;padding:28px 32px;background:rgba(255,255,255,0.88);border:1px solid #EADCDF;border-radius:20px;width:820px;box-sizing:border-box">' +
+        '<div class="i2" style="display:flex;flex-direction:column;gap:14px;padding:28px 32px;background:rgba(255,255,255,0.88);border:1px solid var(--line);border-radius:20px;width:820px;box-sizing:border-box">' +
           '<div class="r0" style="display:flex;gap:20px;font-size:28px;line-height:1.45"><span style="flex:0 0 120px;color:#56656F;font-weight:500">순위 기준</span><span style="font-weight:700">' + esc((EP.criteria || {}).metric) + '</span></div>' +
           '<div class="r1" style="display:flex;gap:20px;font-size:24px;line-height:1.45"><span style="flex:0 0 120px;color:#56656F;font-weight:500">제외</span><span>' + esc((EP.criteria || {}).exclude) + '</span></div>' +
           '<div class="r2" style="display:flex;gap:20px;font-size:24px;line-height:1.45"><span style="flex:0 0 120px;color:#56656F;font-weight:500">대상</span><span>' + esc((EP.criteria || {}).conditions) + '</span></div>' +
         '</div>' +
         '<div class="i3" style="display:flex;align-items:center;gap:14px">' +
-          '<span style="padding:10px 20px;border-radius:999px;background:#E3EFF1;color:#2E6B77;font-size:24px;font-weight:700">자체 집계</span>' +
+          '<span style="padding:10px 20px;border-radius:999px;background:var(--sub-soft);color:var(--sub);font-size:24px;font-weight:700">자체 집계</span>' +
           '<span style="font-size:24px;color:#56656F">' + esc(EP.asof) + ' 기준 · YouTube 공식 순위 아님</span>' +
         '</div>' +
       '</div>';
@@ -98,38 +101,38 @@ html,body{width:1920px;height:1080px;overflow:hidden;background:#FBF7F5}
     const slides = [{ thumb: card.thumb || '', label: '대표 영상', title: card.top_title || '' }]
       .concat((card.recent || []).map(r => ({ thumb: r.thumb, label: '최근 영상', title: r.title || '' })));
     const n = document.createElement('div'); n.className = 'scene';
-    const feats = (card.features || []).map(f => '<span class="chip" style="padding:10px 20px;border-radius:12px;background:#E3EFF1;color:#1E2A33;font-size:26px;font-weight:700;white-space:nowrap">' + esc(f) + '</span>').join('');
+    const feats = (card.features || []).map(f => '<span class="chip" style="padding:10px 20px;border-radius:12px;background:var(--sub-soft);color:#1E2A33;font-size:26px;font-weight:700;white-space:nowrap">' + esc(f) + '</span>').join('');
     const dots = [10, 9, 8, 7, 6, 5, 4, 3, 2, 1].map(k => {
       let st;
-      if (k === s.rank) st = 'width:40px;height:40px;background:#B92D72;color:#FFFFFF;border:2px solid #B92D72';
-      else if (k > s.rank) st = 'width:32px;height:32px;background:#FCE9EE;color:#94225A;border:2px solid #F2B3C2';
-      else st = 'width:32px;height:32px;background:#FFFFFF;color:#56656F;border:2px solid #EADCDF';
+      if (k === s.rank) st = 'width:40px;height:40px;background:var(--acc);color:#FFFFFF;border:2px solid var(--acc)';
+      else if (k > s.rank) st = 'width:32px;height:32px;background:var(--acc-soft);color:var(--acc-dark);border:2px solid var(--acc-mid)';
+      else st = 'width:32px;height:32px;background:#FFFFFF;color:#56656F;border:2px solid var(--line)';
       return '<div style="display:flex;align-items:center;justify-content:center;border-radius:999px;font-size:18px;font-weight:800;' + st + '">' + k + '</div>';
     }).join('');
     n.innerHTML =
-      '<div style="position:absolute;left:0;top:0;width:1920px;height:700px;background:linear-gradient(180deg,#F2EBF7 0%,#FCE9EE 100%)"></div>' +
+      '<div style="position:absolute;left:0;top:0;width:1920px;height:700px;background:linear-gradient(180deg,var(--tint) 0%,var(--acc-soft) 100%)"></div>' +
       '<div style="position:absolute;left:110px;top:90px;width:560px;display:flex;flex-direction:column;gap:22px">' +
-        '<span class="k0" style="align-self:flex-start;padding:8px 16px;border-radius:999px;background:#E3EFF1;color:#2E6B77;font-size:22px;font-weight:700">자체 집계 · ' + esc(EP.asof) + ' 기준</span>' +
-        '<div class="k1 serif" style="display:flex;align-items:baseline;color:#B92D72;line-height:1">' +
+        '<span class="k0" style="align-self:flex-start;padding:8px 16px;border-radius:999px;background:var(--sub-soft);color:var(--sub);font-size:22px;font-weight:700">자체 집계 · ' + esc(EP.asof) + ' 기준</span>' +
+        '<div class="k1 serif" style="display:flex;align-items:baseline;color:var(--acc);line-height:1">' +
           '<span style="font-size:260px;font-weight:700;letter-spacing:-0.04em">' + s.rank + '</span>' +
           '<span style="font-size:72px;font-weight:700;margin-left:8px">위</span>' +
         '</div>' +
         '<div class="k2" style="font-size:64px;font-weight:800;line-height:1.2;letter-spacing:-0.01em">' + esc(card.name) + '</div>' +
         '<div class="k3" style="font-size:24px;line-height:1.5;color:#56656F">' + esc(slides[0].label + (slides[0].title ? ' · ' + slides[0].title : '')) + '</div>' +
       '</div>' +
-      '<div style="position:absolute;left:720px;top:80px;width:1090px;height:613px;border-radius:24px;background:#DCEBEC;overflow:hidden">' +
+      '<div style="position:absolute;left:720px;top:80px;width:1090px;height:613px;border-radius:24px;background:var(--sub-soft2);overflow:hidden">' +
         slides.map((sl, i) => '<img class="pic pic' + i + '" src="' + esc(sl.thumb) + '" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform-origin:50% 50%;opacity:' + (i ? 0 : 1) + '">').join('') +
       '</div>' +
       '<div style="position:absolute;left:110px;right:110px;top:760px;display:flex;gap:48px;align-items:flex-start">' +
         '<div class="chips" style="flex:0 0 560px;display:flex;flex-wrap:wrap;gap:12px">' + feats + '</div>' +
         '<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:16px">' +
           '<p class="lead" style="margin:0;font-size:30px;line-height:1.55">' + esc(card.lead) + '</p>' +
-          '<p class="reco" style="margin:0;font-size:28px;line-height:1.5;font-weight:700;color:#94225A">' + esc(card.recommend) + '</p>' +
+          '<p class="reco" style="margin:0;font-size:28px;line-height:1.5;font-weight:700;color:var(--acc-dark)">' + esc(card.recommend) + '</p>' +
         '</div>' +
       '</div>' +
       '<div style="position:absolute;left:110px;right:110px;bottom:54px;height:40px">' +
-        '<div style="position:absolute;left:0;right:0;top:18px;height:4px;border-radius:2px;background:#EADCDF"></div>' +
-        '<div class="fill" style="position:absolute;left:0;top:18px;height:4px;border-radius:2px;background:#B92D72;width:0%"></div>' +
+        '<div style="position:absolute;left:0;right:0;top:18px;height:4px;border-radius:2px;background:var(--line)"></div>' +
+        '<div class="fill" style="position:absolute;left:0;top:18px;height:4px;border-radius:2px;background:var(--acc);width:0%"></div>' +
         '<div style="position:absolute;inset:0;display:flex;justify-content:space-between;align-items:center">' + dots + '</div>' +
       '</div>';
     const q = sel => n.querySelector(sel);
@@ -138,12 +141,12 @@ html,body{width:1920px;height:1080px;overflow:hidden;background:#FBF7F5}
     const curFill = fillOf(s.rank);
     s.node = n; root.appendChild(n);
     s.update = function (lt, dur) {
-      q('.k0').setAttribute('style', 'align-self:flex-start;padding:8px 16px;border-radius:999px;background:#E3EFF1;color:#2E6B77;font-size:22px;font-weight:700;' + rise(lt, 0, 0.4));
-      q('.k1').setAttribute('style', 'display:flex;align-items:baseline;color:#B92D72;line-height:1;' + rise(lt, 0.3, 0.4));
+      q('.k0').setAttribute('style', 'align-self:flex-start;padding:8px 16px;border-radius:999px;background:var(--sub-soft);color:var(--sub);font-size:22px;font-weight:700;' + rise(lt, 0, 0.4));
+      q('.k1').setAttribute('style', 'display:flex;align-items:baseline;color:var(--acc);line-height:1;' + rise(lt, 0.3, 0.4));
       q('.k2').setAttribute('style', 'font-size:64px;font-weight:800;line-height:1.2;letter-spacing:-0.01em;' + rise(lt, 0.5, 0.4));
       chipEls.forEach((c, i) => anim(c, lt, 0.9 + i * 0.3, 0.3));
       q('.lead').setAttribute('style', 'margin:0;font-size:30px;line-height:1.55;word-break:keep-all;' + rise(lt, 1.4, 0.5));
-      q('.reco').setAttribute('style', 'margin:0;font-size:28px;line-height:1.5;font-weight:700;color:#94225A;word-break:keep-all;' + rise(lt, Math.max(2, dur - 6), 0.5));
+      q('.reco').setAttribute('style', 'margin:0;font-size:28px;line-height:1.5;font-weight:700;color:var(--acc-dark);word-break:keep-all;' + rise(lt, Math.max(2, dur - 6), 0.5));
       // 장면 안 구간 나누기 → 각 그림의 투명도(0.6초 교차) · 천천히 확대
       const nS = slides.length, first = nS > 1 ? dur * 0.35 : dur;
       const starts = slides.map((_, i) => i === 0 ? 0 : first + (dur - first) * (i - 1) / (nS - 1));
@@ -173,27 +176,27 @@ html,body{width:1920px;height:1080px;overflow:hidden;background:#FBF7F5}
     const n = document.createElement('div'); n.className = 'scene';
     const o = EP.outro || {}, c = EP.criteria || {};
     const box = (label, text) =>
-      '<div style="display:flex;flex-direction:column;gap:14px;padding:32px;background:#FFFFFF;border:1px solid #EADCDF;border-radius:22px;height:100%">' +
-        '<span style="font-size:24px;font-weight:700;color:#2E6B77">' + label + '</span>' +
+      '<div style="display:flex;flex-direction:column;gap:14px;padding:32px;background:#FFFFFF;border:1px solid var(--line);border-radius:22px;height:100%">' +
+        '<span style="font-size:24px;font-weight:700;color:var(--sub)">' + label + '</span>' +
         '<span style="font-size:30px;line-height:1.5;font-weight:500;white-space:pre-line;word-break:keep-all">' + esc(text) + '</span>' +
       '</div>';
     n.innerHTML =
       '<img class="bgimg" src="' + esc(EP.bg || 'bg.jpg') + '" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover">' +
-      '<div style="position:absolute;inset:0;background:rgba(251,247,245,0.9)"></div>' +
+      '<div style="position:absolute;inset:0;background:rgba(var(--base-rgb),0.9)"></div>' +
       '<div style="position:absolute;left:160px;right:160px;top:110px;display:flex;flex-direction:column;gap:44px">' +
-        '<h2 class="o0" style="margin:0;font-family:\'Noto Serif KR\',serif;font-size:76px;font-weight:700;line-height:1.2">이 영상은 <span style="color:#B92D72">AI를 활용</span>해 만들었습니다</h2>' +
+        '<h2 class="o0" style="margin:0;font-family:\'Noto Serif KR\',serif;font-size:76px;font-weight:700;line-height:1.2">이 영상은 <span style="color:var(--acc)">AI를 활용</span>해 만들었습니다</h2>' +
         '<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px">' +
           '<div class="o1">' + box('AI가 한 일', o.ai) + '</div>' +
           '<div class="o2">' + box('직접 계산한 것', o.calc) + '</div>' +
           '<div class="o3">' + box('사람이 확인한 것', o.human) + '</div>' +
         '</div>' +
-        '<div class="o4" style="display:flex;flex-direction:column;gap:16px;padding:34px 40px;background:rgba(255,255,255,0.92);border:1px solid #EADCDF;border-radius:22px">' +
+        '<div class="o4" style="display:flex;flex-direction:column;gap:16px;padding:34px 40px;background:rgba(255,255,255,0.92);border:1px solid var(--line);border-radius:22px">' +
           '<div style="display:flex;gap:28px;font-size:28px;line-height:1.5"><span style="flex:0 0 150px;color:#56656F;font-weight:500">대상</span><span>' + esc(c.conditions) + '</span></div>' +
           '<div style="display:flex;gap:28px;font-size:28px;line-height:1.5"><span style="flex:0 0 150px;color:#56656F;font-weight:500">순위 기준</span><span>' + esc(c.metric) + ' (' + esc(c.exclude) + ')</span></div>' +
           '<div style="display:flex;gap:28px;font-size:28px;line-height:1.5"><span style="flex:0 0 150px;color:#56656F;font-weight:500">긴 영상</span><span>쇼츠가 아닌 일반 영상</span></div>' +
         '</div>' +
         '<div class="o5" style="display:flex;align-items:center;gap:16px;font-size:26px;color:#56656F">' +
-          '<span style="padding:10px 20px;border-radius:999px;background:#E3EFF1;color:#2E6B77;font-weight:700">자체 집계</span>' +
+          '<span style="padding:10px 20px;border-radius:999px;background:var(--sub-soft);color:var(--sub);font-weight:700">자체 집계</span>' +
           '<span>YouTube 공식 순위가 아니라 공개 수치로 직접 집계한 결과입니다 · ' + esc(EP.asof) + ' 기준</span>' +
         '</div>' +
       '</div>';
@@ -211,28 +214,28 @@ html,body{width:1920px;height:1080px;overflow:hidden;background:#FBF7F5}
     const n = document.createElement('div'); n.className = 'scene';
     const cols = 'grid-template-columns:90px 300px 170px 240px 190px 170px minmax(0,1fr)';
     const rows = (EP.table || []).map(r =>
-      '<div class="tr" style="display:grid;' + cols + ';align-items:center;height:66px;padding:0 28px;border-top:1px solid #EADCDF;font-size:23px">' +
-        '<span class="serif" style="font-size:30px;font-weight:700;color:#B92D72">' + r.rank + '</span>' +
+      '<div class="tr" style="display:grid;' + cols + ';align-items:center;height:66px;padding:0 28px;border-top:1px solid var(--line);font-size:23px">' +
+        '<span class="serif" style="font-size:30px;font-weight:700;color:var(--acc)">' + r.rank + '</span>' +
         '<span style="font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(r.name) + '</span>' +
         '<span style="text-align:right;padding-right:24px">' + man(r.subscribers) + '</span>' +
-        '<span style="text-align:right;padding-right:24px;font-weight:800;color:#94225A">' + man(r.total_views_recent) + '</span>' +
+        '<span style="text-align:right;padding-right:24px;font-weight:800;color:var(--acc-dark)">' + man(r.total_views_recent) + '</span>' +
         '<span style="text-align:right;padding-right:24px">' + man(r.total_views) + '</span>' +
         '<span style="text-align:right;padding-right:24px;color:#56656F">' + comma(r.long_count) + ' · ' + comma(r.short_count) + '</span>' +
         '<span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#56656F">' + esc(r.top_video_title) + ' · 조회수 ' + man(r.top_video_views) + '</span>' +
       '</div>'
     ).join('');
     n.innerHTML =
-      '<div style="position:absolute;left:0;top:0;width:1920px;height:1080px;background:#FBF7F5;font-variant-numeric:tabular-nums"></div>' +
+      '<div style="position:absolute;left:0;top:0;width:1920px;height:1080px;background:var(--base);font-variant-numeric:tabular-nums"></div>' +
       '<div class="t0" style="position:absolute;left:110px;right:110px;top:70px;display:flex;align-items:flex-end;justify-content:space-between;gap:24px">' +
         '<div style="display:flex;flex-direction:column;gap:10px">' +
-          '<span style="font-size:24px;font-weight:700;color:#2E6B77">순위를 매긴 자료 · 10위부터</span>' +
-          '<h2 class="serif" style="margin:0;font-size:60px;font-weight:700;line-height:1.15;word-break:keep-all">' + esc(EP.title) + '</h2>' +
+          '<span style="font-size:24px;font-weight:700;color:var(--sub)">순위를 매긴 자료 · 10위부터</span>' +
+          '<h2 class="serif" style="margin:0;font-size:' + ((EP.title || '').length > 18 ? 46 : 60) + 'px;font-weight:700;line-height:1.15;word-break:keep-all;white-space:nowrap">' + esc(EP.title) + '</h2>' +
         '</div>' +
         '<span style="font-size:22px;color:#56656F;padding-bottom:8px">자체 집계 · ' + esc(EP.asof) + ' 기준 · YouTube Data API 공개 수치</span>' +
       '</div>' +
-      '<div class="t1" style="position:absolute;left:110px;right:110px;top:210px;background:#FFFFFF;border:1px solid #EADCDF;border-radius:22px;overflow:hidden">' +
-        '<div style="display:grid;' + cols + ';align-items:center;height:66px;padding:0 28px;background:#F2EBF7;font-size:21px;font-weight:700;color:#56656F">' +
-          '<span>순위</span><span>채널</span><span style="text-align:right;padding-right:24px">구독자</span><span style="text-align:right;padding-right:24px;color:#94225A">최근 10편 총 조회수</span><span style="text-align:right;padding-right:24px">누적 조회수</span><span style="text-align:right;padding-right:24px">일반 · 쇼츠</span><span>최고 인기 영상</span>' +
+      '<div class="t1" style="position:absolute;left:110px;right:110px;top:210px;background:#FFFFFF;border:1px solid var(--line);border-radius:22px;overflow:hidden">' +
+        '<div style="display:grid;' + cols + ';align-items:center;height:66px;padding:0 28px;background:var(--tint);font-size:21px;font-weight:700;color:#56656F">' +
+          '<span>순위</span><span>채널</span><span style="text-align:right;padding-right:24px">구독자</span><span style="text-align:right;padding-right:24px;color:var(--acc-dark)">최근 10편 총 조회수</span><span style="text-align:right;padding-right:24px">누적 조회수</span><span style="text-align:right;padding-right:24px">일반 · 쇼츠</span><span>최고 인기 영상</span>' +
         '</div>' + rows +
       '</div>' +
       '<div class="t2" style="position:absolute;left:110px;right:110px;bottom:44px;font-size:21px;color:#56656F">순위 기준은 ' + esc((EP.criteria || {}).metric) + '(' + esc((EP.criteria || {}).exclude) + ').</div>';
@@ -241,7 +244,7 @@ html,body{width:1920px;height:1080px;overflow:hidden;background:#FBF7F5}
     s.node = n; root.appendChild(n);
     s.update = function (lt) {
       t0.setAttribute('style', 'position:absolute;left:110px;right:110px;top:70px;display:flex;align-items:flex-end;justify-content:space-between;gap:24px;' + rise(lt, 0, 0.5));
-      t1.setAttribute('style', 'position:absolute;left:110px;right:110px;top:210px;background:#FFFFFF;border:1px solid #EADCDF;border-radius:22px;overflow:hidden;' + rise(lt, 0.2, 0.5));
+      t1.setAttribute('style', 'position:absolute;left:110px;right:110px;top:210px;background:#FFFFFF;border:1px solid var(--line);border-radius:22px;overflow:hidden;' + rise(lt, 0.2, 0.5));
       t2.setAttribute('style', 'position:absolute;left:110px;right:110px;bottom:44px;font-size:21px;color:#56656F;' + rise(lt, 0.4, 0.5));
       trs.forEach((e, i) => anim(e, lt, 0.6 + i * 0.25, 0.4));
     };

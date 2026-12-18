@@ -212,3 +212,16 @@ def test_video_plan_video_data_skips_operator_removed_videos() -> None:
     data = video_data(ep, script, skip={"r1", "r2"})
     card = next(c for c in data["cards"] if c["rank"] == ch.rank)
     assert [r["thumb"].split("/")[-2] for r in card["recent"]] == ["r3", "r4", "r5"]
+
+
+def test_video_plan_themes_use_known_css_vars() -> None:
+    """편 색은 화면이 아는 변수 이름만 쓴다(오타면 덮이지 않고 기본색으로 남는다)."""
+    from pathlib import Path
+
+    from pipeline.video_plan import THEMES
+
+    show = (Path(__file__).resolve().parents[1] / "video" / "show.html").read_text(encoding="utf-8")
+    for theme in THEMES.values():
+        for name, value in theme.items():
+            assert f"--{name}:" in show
+            assert value.startswith("#") or name.endswith("-rgb")

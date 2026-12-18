@@ -43,6 +43,38 @@ _SUBSP: Final[re.Pattern[str]] = re.compile(
 _TAG_RE: Final[re.Pattern[str]] = re.compile(r"\[[^\]]{1,10}\]")
 # 카드에서 대표 영상 뒤에 번갈아 보여 줄 최근 영상 수
 RECENT_THUMBS: Final[int] = 3
+
+# 편(주제)마다 영상 화면 색 — video/show.html · thumb.html 의 CSS 변수(--이름)를 덮는다.
+# 없는 주제는 기본(등산 편 색). 사용자 12-17 「2편은 배경색 · 배경 그림을 다르게」.
+THEMES: Final[dict[str, dict[str, str]]] = {
+    "gadgets": {
+        "acc": "#2563EB",
+        "acc-dark": "#1E40AF",
+        "acc-soft": "#E3ECFD",
+        "acc-mid": "#A9C4F8",
+        "line": "#D3DFEE",
+        "sub": "#C2410C",
+        "sub-soft": "#FDEBDD",
+        "sub-soft2": "#FBE2CC",
+        "base": "#F3F8FB",
+        "base-rgb": "243,248,251",
+        "tint": "#E8F1FA",
+    },
+    # 셋째 편 AI 활용 — 보라 · 초록, 라일락 바탕(12-17)
+    "ai-tools": {
+        "acc": "#7C3AED",
+        "acc-dark": "#5B21B6",
+        "acc-soft": "#F1EAFE",
+        "acc-mid": "#C9B3F9",
+        "line": "#E2DAF3",
+        "sub": "#047857",
+        "sub-soft": "#DDF5EA",
+        "sub-soft2": "#CDEFDF",
+        "base": "#F8F6FD",
+        "base-rgb": "248,246,253",
+        "tint": "#EFEAFB",
+    },
+}
 # 화면 제목에서 뗄 그림 문자(국기 · 기호 · 변형 선택자)
 _PICTO_RE: Final[re.Pattern[str]] = re.compile("[\U0001F000-\U0001FAFF\u2600-\u27BF\uFE0F\u200D]")
 
