@@ -7,8 +7,8 @@
     {
       "binding": "DB",
       "database_name": "channel-radar-requests",
-      // 운영자가 `npx wrangler d1 create channel-radar-requests` 로 만든 뒤 그 id 를 넣는다(비밀값 아님).
-      "database_id": "REPLACE_WITH_D1_ID"
+      // 12-18 대시보드에서 만든 D1 id(비밀값 아님 — 계정 API 토큰 없이는 쓸 수 없다).
+      "database_id": "edd70f9f-3dfb-4224-8f21-733a80e95434"
     }
   ],
   "vars": {
