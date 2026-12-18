@@ -181,6 +181,8 @@ def outro_text(ep: Episode) -> str:
     parts = [
         "이 영상도 AI를 활용해 만들었습니다.",
         "AI로 후보 채널을 찾고 소개 글을 썼고, 숫자와 순위는 YouTube 공개 수치로 직접 계산했습니다.",
+        # 12-18 사용자: 채널 선정은 운영자가 직접 눈으로 확인한다(D53 · D55)
+        "채널 선정은 사람이 직접 검증했습니다. 후보 채널을 제 눈으로 하나하나 확인하며 골랐습니다.",
     ]
     if conditions:
         parts.append(f"대상은 {conditions.replace(' · ', ', ')} 채널입니다.")
