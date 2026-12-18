@@ -201,6 +201,14 @@ def test_export_site_low_fit_and_stale_excluded_from_topic(world: Store) -> None
     assert F not in json.dumps(files, ensure_ascii=False)
 
 
+def test_export_site_purged_title_excluded_from_topic(world: Store) -> None:
+    """30일 넘게 갱신 안 돼 이름 · 소개가 지워진 채널(C)은 주제 목록에 빈 이름으로 나오지 않는다(API 정책, T8-8)."""
+    world._conn.execute("UPDATE channels SET title = '', description = '' WHERE channel_id = ?", (C,))
+    files, allowed = _build(world)
+    assert C not in allowed["topics/hiking.json"]
+    assert all(c["title"] for c in files["topics/hiking.json"]["channels"])
+
+
 def test_export_site_topic_allows_non_target_but_episode_rejects(world: Store) -> None:
     """주제 안 채널(C)은 주제 파일에 허용되고, 편 파일에는 허용되지 않는다(D30)."""
     files, allowed = _build(world)

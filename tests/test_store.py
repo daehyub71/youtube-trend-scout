@@ -182,13 +182,50 @@ def test_store_purge_older_than_boundary_keeps_equal_cutoff(store: Store) -> Non
 
     removed = store.purge_older_than(cutoff)
 
-    assert removed == {"channel_snapshots": 1, "video_snapshots": 1}
+    assert removed == {"channel_snapshots": 1, "video_snapshots": 1, "channel_text": 0}
     channel_times = store._conn.execute("SELECT taken_at FROM channel_snapshots").fetchall()
     assert channel_times == [(cutoff,)]
     video_ids = sorted(
         r[0] for r in store._conn.execute("SELECT video_id FROM video_snapshots").fetchall()
     )
     assert video_ids == ["vidNew0001", "vidNew0002"]
+
+
+def test_store_purge_blanks_stale_channel_text(store: Store) -> None:
+    """cutoff 보다 오래 갱신 안 된 채널은 제목 · 소개를 비우고 줄은 남긴다."""
+    store.upsert_channel(CH_A, "가짜 채널 A", "", "가짜 소개 A", "api", "2026-10-01T00:00:00Z")
+
+    store.purge_older_than("2026-11-01T00:00:00Z")
+
+    row = store._conn.execute(
+        "SELECT channel_id, title, description FROM channels WHERE channel_id = ?", (CH_A,)
+    ).fetchone()
+    assert row == (CH_A, "", "")
+
+
+def test_store_purge_keeps_fresh_channel_text(store: Store) -> None:
+    """cutoff 이후에 갱신된 채널은 제목 · 소개를 그대로 둔다."""
+    store.upsert_channel(CH_B, "가짜 채널 B", "", "가짜 소개 B", "api", "2026-12-01T00:00:00Z")
+
+    result = store.purge_older_than("2026-11-01T00:00:00Z")
+
+    row = store._conn.execute(
+        "SELECT title, description FROM channels WHERE channel_id = ?", (CH_B,)
+    ).fetchone()
+    assert row == ("가짜 채널 B", "가짜 소개 B")
+    assert result["channel_text"] == 0
+
+
+def test_store_purge_channel_text_count_only_nonempty(store: Store) -> None:
+    """channel_text 는 실제로 글이 있던 채널만 센다. 이미 빈 채널은 세지 않는다."""
+    store.upsert_channel(CH_A, "가짜 채널 A", "", "가짜 소개 A", "api", "2026-10-01T00:00:00Z")
+    store.upsert_channel(CH_C, "", "", "", "api", "2026-10-01T00:00:00Z")
+
+    result = store.purge_older_than("2026-11-01T00:00:00Z")
+
+    assert result["channel_text"] == 1
+    again = store.purge_older_than("2026-11-01T00:00:00Z")
+    assert again["channel_text"] == 0
 
 
 def test_store_purge_does_not_touch_metrics(store: Store) -> None:

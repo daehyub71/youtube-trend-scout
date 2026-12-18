@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Suspense } from "react";
 
 import { RequestForm } from "@/components/about/RequestForm";
@@ -88,6 +89,14 @@ export default function AboutPage() {
             <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer" className="font-bold text-teal underline">
               Google 개인정보처리방침
             </a>
+            {" · "}
+            <Link href="/privacy/" className="font-bold text-teal underline">
+              개인정보처리방침 전문
+            </Link>
+            {" · "}
+            <Link href="/terms/" className="font-bold text-teal underline">
+              이용약관
+            </Link>
           </p>
         </div>
       </section>

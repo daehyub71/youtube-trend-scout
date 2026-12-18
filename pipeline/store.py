@@ -857,18 +857,26 @@ class Store:
     def purge_older_than(self, cutoff: str) -> dict[str, int]:
         """cutoff 보다 이전(taken_at < cutoff) 의 API 스냅샷을 지운다.
 
-        cutoff 와 같은 시각은 남긴다. metrics 표는 지우지 않는다.
+        cutoff 와 같은 시각은 남긴다. metrics 표는 지우지 않는다. last_seen 이
+        cutoff 보다 이른 채널은 줄을 남기고 제목 · 소개를 빈 값으로 바꾼다.
 
         Args:
             cutoff: 기준 시각 ISO 8601 (예: 30일 전).
 
         Returns:
-            표 이름별로 지운 줄 수.
+            표 이름별로 지운 줄 수. 채널 글을 비운 수는 "channel_text" 키로 담는다.
         """
         removed: dict[str, int] = {}
         for table in _PURGE_TABLES:
             cur = self._conn.execute(f"DELETE FROM {table} WHERE taken_at < ?", (cutoff,))
             removed[table] = cur.rowcount
+        # 채널 줄은 남기고 API 에서 받은 글(제목 · 소개)만 비운다(30일 규칙).
+        cur = self._conn.execute(
+            "UPDATE channels SET title = '', description = '' "
+            "WHERE last_seen < ? AND (title <> '' OR description <> '')",
+            (cutoff,),
+        )
+        removed["channel_text"] = cur.rowcount
         self._conn.commit()
         return removed
 

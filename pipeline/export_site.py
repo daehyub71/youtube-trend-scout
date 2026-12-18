@@ -150,6 +150,8 @@ def _topic_channels(
     """주제의 공개 채널 줄(차단 · 제외 빼고, 순위 순서)."""
     rows = ranking_table(topic, store, **ranking_kwargs(cfg))
     kept = [r for r in rows if r["dropped"] is None and not store.is_blocked(str(r["channel_id"]))]
+    # 30일 넘게 갱신 안 돼 API 글(이름 · 소개)을 지운 채널은 싣지 않는다(API 정책, purge_older_than).
+    kept = [r for r in kept if (store.channel_info(str(r["channel_id"])) or {}).get("title")]
     metrics = [m for m in (store.latest_metrics(str(r["channel_id"])) for r in kept) if m is not None]
     partners = _partner_map(metrics)
     out: list[dict[str, Any]] = []
