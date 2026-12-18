@@ -45,7 +45,7 @@
 
 | 부분 | 스택 |
 |------|------|
-| 파이프라인 | Python 3.11+ (표준 라이브러리만), SQLite, YouTube Data API v3 (발굴 · 숫자), 구글 트렌드만 ego lite 브라우저 |
+| 파이프라인 | Python 3.11+ (표준 라이브러리만), SQLite, YouTube Data API v3 (발굴 · 숫자), ego lite 브라우저는 구글 트렌드 · Gemini 웹 앱(요약 · 대본 초안)에만 |
 | 웹 | Next.js 16 정적 내보내기, React 19, TypeScript, Tailwind CSS 4, Chart.js |
 | 테스트 | pytest, Vitest + Testing Library |
 

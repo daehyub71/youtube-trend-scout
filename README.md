@@ -45,7 +45,7 @@ daily (YouTube Data API only, API key)
 
 | Part | Stack |
 |------|-------|
-| Pipeline | Python 3.11+ (standard library only), SQLite, YouTube Data API v3 (discovery and numbers), ego lite browser for Google Trends only |
+| Pipeline | Python 3.11+ (standard library only), SQLite, YouTube Data API v3 (discovery and numbers), ego lite browser only for Google Trends and the Gemini web app (summaries and script drafts) |
 | Web | Next.js 16 static export, React 19, TypeScript, Tailwind CSS 4, Chart.js |
 | Tests | pytest, Vitest + Testing Library |
 
