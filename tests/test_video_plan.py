@@ -179,6 +179,20 @@ def test_video_plan_video_data_orders_and_thumb() -> None:
     assert data["topic_name"] == "가짜 주제"
 
 
+def test_video_plan_first_sentence_keeps_whole_sentence() -> None:
+    """80자를 넘는 첫 문장도 「채널입니」처럼 글자 중간에서 자르지 않는다 (12-18 결함)."""
+    from pipeline.video_plan import _first_sentence
+
+    long = "가짜채널은 " + "아주 " * 24 + "긴 소개를 하는 채널입니다. 둘째 문장."
+    first = _first_sentence(long)
+    assert first.endswith("채널입니다.")
+    too_long = "가짜채널은 " + "아주 " * 60 + "긴 채널입니다."
+    cut = _first_sentence(too_long)
+    assert cut.endswith("…")
+    assert len(cut) <= 121
+    assert not cut[:-1].endswith(" ")
+
+
 def test_video_plan_screen_title_drops_tags_and_pictographs() -> None:
     """화면 제목은 [SUB] 꼬리표 · 국기 같은 그림 문자를 뗀다."""
     from pipeline.video_plan import screen_title

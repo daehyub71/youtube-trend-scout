@@ -564,10 +564,14 @@ def description(episode: Episode, chapter_lines: list[str], skip: set[str] | Non
     return "\n".join(lines) + "\n"
 
 
-def _first_sentence(text: str, limit: int = 80) -> str:
-    """소개 글의 첫 문장을 limit 글자 안으로 자른다."""
+def _first_sentence(text: str, limit: int = 120) -> str:
+    """소개 글의 첫 문장을 돌려준다. limit 글자를 넘으면 낱말 경계에서 자르고 「…」을 붙인다."""
     first = _SENT_SPLIT.split(text.strip(), maxsplit=1)[0]
-    return first[:limit]
+    if len(first) <= limit:
+        return first
+    # 글자 중간에서 끊지 않는다(12-18 「채널입니」 결함)
+    head = first[:limit].rsplit(" ", 1)[0].rstrip(" ,")
+    return head + "…"
 
 
 def video_data(
